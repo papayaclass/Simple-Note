@@ -105,13 +105,19 @@ function markdownWithBlankLines(editor: ReturnType<typeof useCreateBlockNote>): 
     }
   }
 
-  const parts: string[] = [];
+  // 空白段落以多出來的空行表示，不寫入任何標記：載入時 preserveMarkdownBlankLineRuns
+  // 會把 n 個連續空行還原成 n - 1 個空白段落，所以 k 個空白段落要輸出 k + 1 個空行。
+  let output = '';
+  let pendingBlanks = 0;
   let run: LooseBlock[] = [];
   const flushRun = (): void => {
     if (run.length === 0) return;
-    const markdown = editor.blocksToMarkdownLossy(run);
-    if (markdown.trim().length > 0) parts.push(markdown);
+    const markdown = editor.blocksToMarkdownLossy(run).replace(/\s+$/, '');
     run = [];
+    if (markdown.trim().length === 0) return;
+    if (output) output += '\n'.repeat(pendingBlanks + 2);
+    output += markdown;
+    pendingBlanks = 0;
   };
 
   blocks.forEach((block, index) => {
@@ -121,14 +127,14 @@ function markdownWithBlankLines(editor: ReturnType<typeof useCreateBlockNote>): 
       isSerializableBlankParagraph(block)
     ) {
       flushRun();
-      parts.push(BLANK_LINE_MARKER);
+      pendingBlanks += 1;
       return;
     }
     run.push(block);
   });
   flushRun();
 
-  return parts.join('\n\n');
+  return output;
 }
 
 function markdownFenceMarker(line: string): { char: '`' | '~'; length: number } | null {
