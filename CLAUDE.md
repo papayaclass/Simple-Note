@@ -127,7 +127,7 @@ Cmd+F 尋找、Opt+Cmd+F 尋找並取代、Cmd+G / Shift+Cmd+G 下一個／上�
 **樣式與排版**
 
 - 全域樣式：`src/renderer/src/theme.css`、`editor.css`。版面寬度／行高／段落間距／清單符號間距／頂端 padding 都是 CSS 變數，由 `App.tsx` 從 preferences 動態設定（`--page-width`、`--line-height`、`--paragraph-spacing`、`--list-marker-gap`、`--top-padding`）。
-- 版面寬度、段落間距、清單符號間距、上方留白與標題大小的滑桿在「微調面板」(`preferences/TweaksPanel.tsx`，應用程式選單 → 微調面板⋯，沒有快捷鍵)，不在偏好設定裡。面板是沒有遮罩的浮動 div，拖曳標題列移動、CSS `resize: both` 縮放，滑桿用 auto-fill grid 隨寬度換欄；改動即時寫入 store 並 `prefs.set` 存檔，不走取消／確定。偏好設定面板因此只在按「確定」時寫回它自己管的欄位 (右鍵選單、API Keys)，避免舊 draft 蓋掉微調面板的改動。新增空白筆記的第一行一律是內文。
+- 版面寬度、段落間距、清單符號間距、上方留白與標題大小的滑桿在「微調面板」(`preferences/TweaksPanel.tsx`，應用程式選單 → 微調面板⋯，Opt+Cmd+T)，不在偏好設定裡。面板是沒有遮罩的浮動 div，拖曳標題列移動、CSS `resize: both` 縮放，滑桿用 auto-fill grid 隨寬度換欄；改動即時寫入 store 並 `prefs.set` 存檔，不走取消／確定。偏好設定面板因此只在按「確定」時寫回它自己管的欄位 (右鍵選單、API Keys)，避免舊 draft 蓋掉微調面板的改動。新增空白筆記的第一行一律是內文。
 - 「清單符號間距」對應 `listMarkerGap`（預設 4 px，範圍 0～32 px），套用至 Toggle、項目符號、編號與核取方塊。Toggle 的箭頭寬度由父 `.bn-block` 定義 `--sn-toggle-button-size: 24px`，直接子 `.bn-block-group` 的縮排為箭頭寬度加上 `--list-marker-gap`，讓內文與標題文字保持對齊；不可只調整標題的 gap 而保留預設 24 px 子區塊縮排。一般清單的子區塊縮排維持原樣。
 - 視窗使用 `titleBarStyle: 'hiddenInset'`，拖曳視窗靠分頁列 `.tab-bar` 的 `-webkit-app-region: drag`（互動元件各自設 `no-drag`）；第一個窗格的分頁列 (`.clear-traffic-lights`) 左側固定讓出 78px 給紅綠燈按鈕。
 - 顏色以 `theme.css` `:root` 的 CSS 變數定義，深色模式跟隨系統 `prefers-color-scheme`；試算表另有自己的色票變數（`sheet/sheet.css`）。

@@ -23,6 +23,7 @@ export function buildMenu(h: MenuHandlers): void {
         },
         {
           label: '微調面板⋯',
+          accelerator: 'Alt+CmdOrCtrl+T',
           click: () => h.onCommand('tweaks'),
         },
         { type: 'separator' },
