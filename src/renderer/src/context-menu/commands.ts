@@ -7,7 +7,6 @@ export interface MenuCommandDef {
   key: string;
   label: string;
   requiresSelection: boolean;
-  shortcut?: string;
 }
 
 export const MENU_COMMANDS: MenuCommandDef[] = [
@@ -17,7 +16,7 @@ export const MENU_COMMANDS: MenuCommandDef[] = [
   { key: 'stripLinksAndCitations', label: '移除超連結', requiresSelection: false },
   { key: 'mergeBreaks', label: '分段符號轉分行符號', requiresSelection: true },
   { key: 'removeParagraphBreaks', label: '移除段落符號', requiresSelection: true },
-  { key: 'copyAsPrompt', label: '複製為提示詞', requiresSelection: true, shortcut: '⇧⌘C' },
+  { key: 'copyAsPrompt', label: '複製為提示詞', requiresSelection: true },
   { key: 'wordCount', label: '字數統計', requiresSelection: true },
   { key: 'pinyin', label: '拼音查詢', requiresSelection: true },
   { key: 'boshiamy', label: '嘸蝦米查碼', requiresSelection: true },

@@ -471,7 +471,8 @@
   padding: 4px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
   z-index: 90;
-  min-width: 200px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
   font-size: 13px;
   -webkit-app-region: no-drag;
   /* Long menus near the bottom edge stay on-screen: cap the height and scroll
@@ -481,12 +482,10 @@
 }
 
 .context-menu-item {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
+  display: block;
   width: 100%;
   text-align: left;
+  overflow-wrap: anywhere;
   background: none;
   border: none;
   padding: 6px 10px;
@@ -502,10 +501,6 @@
 .context-menu-item:disabled {
   color: var(--fg-faint);
   cursor: default;
-}
-
-.context-menu-shortcut {
-  white-space: nowrap;
 }
 
 .context-menu-divider {
