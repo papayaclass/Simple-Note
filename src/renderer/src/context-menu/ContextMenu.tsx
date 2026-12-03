@@ -12,8 +12,11 @@ import { PinyinModal } from './PinyinModal';
 import { BoshiamyModal } from './BoshiamyModal';
 import { MENU_COMMANDS, reconcileMenuCommands, isDivider } from './commands';
 import { removeParagraphBreaks } from './removeParagraphBreaks';
+import { copyAsPrompt } from '../editor/copyAsPrompt';
 
-type MenuItem = { divider: true } | { label: string; disabled: boolean; onClick: () => void };
+type MenuItem =
+  | { divider: true }
+  | { label: string; disabled: boolean; shortcut?: string; onClick: () => void };
 
 const TRANSLATION_PROMPT = `你是一位中英翻譯的語言專家，請針對我提供的【內容】進行中英互譯，並遵守以下要點。
 - 如果我提供的內容為「繁體中文」，請翻譯成英文。
@@ -260,6 +263,10 @@ export function ContextMenu({ editor, containerRef }: Props): JSX.Element | null
       removeParagraphBreaks(editor);
       close();
     },
+    copyAsPrompt: () => {
+      copyAsPrompt(editor._tiptapEditor.state);
+      close();
+    },
     wordCount: () => {
       doWordCount();
       close();
@@ -309,6 +316,7 @@ export function ContextMenu({ editor, containerRef }: Props): JSX.Element | null
       builtInItems.push({
         label: c.label?.trim() ? c.label : def.label,
         disabled: def.requiresSelection && !menu?.hasSelection,
+        shortcut: def.shortcut,
         onClick: handlers[c.key],
       });
     }
@@ -335,7 +343,8 @@ export function ContextMenu({ editor, containerRef }: Props): JSX.Element | null
                 disabled={item.disabled}
                 onClick={item.onClick}
               >
-                {item.label}
+                <span>{item.label}</span>
+                {item.shortcut && <span className="context-menu-shortcut">{item.shortcut}</span>}
               </button>
             )
           )}

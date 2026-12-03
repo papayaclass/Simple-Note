@@ -481,7 +481,10 @@
 }
 
 .context-menu-item {
-  display: block;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
   width: 100%;
   text-align: left;
   background: none;
@@ -499,6 +502,10 @@
 .context-menu-item:disabled {
   color: var(--fg-faint);
   cursor: default;
+}
+
+.context-menu-shortcut {
+  white-space: nowrap;
 }
 
 .context-menu-divider {

@@ -22,6 +22,7 @@ import { setEditorNoteDir, dirOf } from './noteDir';
 import { OPENABLE_FILE_RE, openFileInTab } from '../fileActions';
 import { ContextMenu } from '../context-menu/ContextMenu';
 import { removeParagraphBreaks } from '../context-menu/removeParagraphBreaks';
+import { copyAsPrompt } from './copyAsPrompt';
 
 export interface EditorHandle {
   loadMarkdown: (md: string) => Promise<void>;
@@ -668,6 +669,12 @@ export function Editor({
       if (!view.hasFocus()) return;
       const code = e.code;
 
+      if (e.shiftKey && !e.altKey && code === 'KeyC' && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        copyAsPrompt(editor._tiptapEditor.state);
+        return;
+      }
       // Cmd+1 (no shift, no alt) → paragraph
       if (!e.altKey && !e.shiftKey && code === 'Digit1') {
         e.preventDefault();

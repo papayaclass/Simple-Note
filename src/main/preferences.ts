@@ -39,6 +39,7 @@ const DEFAULT_MENU_COMMANDS: MenuCommandPref[] = [
   'stripLinksAndCitations',
   'mergeBreaks',
   'removeParagraphBreaks',
+  'copyAsPrompt',
   'wordCount',
   'pinyin',
   'boshiamy',
