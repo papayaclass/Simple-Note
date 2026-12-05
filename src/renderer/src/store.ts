@@ -85,6 +85,8 @@ function nextPaneId(): string {
   return `pane-${paneCounter}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+let statusHudCounter = 0;
+
 export function fileNameFromPath(path: string | null, kind: TabKind = 'editor'): string {
   if (!path) return kind === 'sheet' ? '未命名試算表' : '未命名筆記';
   return path.split('/').pop()!.replace(/\.(md|snote|ssheet)$/i, '');
@@ -159,6 +161,7 @@ interface AppState {
   prefsPanelOpen: boolean;
   tweaksPanelOpen: boolean;
   wordCountPopover: { count: number; chars: number; charsNoSpace: number; chinese: number } | null;
+  statusHud: { id: number; message: string } | null;
 
   // Tab actions
   addTab: (opts?: NewTabOptions, paneId?: string) => string;
@@ -181,6 +184,8 @@ interface AppState {
   setPrefsPanelOpen: (open: boolean) => void;
   setTweaksPanelOpen: (open: boolean) => void;
   setWordCountPopover: (v: AppState['wordCountPopover']) => void;
+  showStatusHud: (message: string) => void;
+  clearStatusHud: (id?: number) => void;
 
 }
 
@@ -196,6 +201,7 @@ export const useStore = create<AppState>((set) => ({
   prefsPanelOpen: false,
   tweaksPanelOpen: false,
   wordCountPopover: null,
+  statusHud: null,
 
   addTab: (opts, paneId) => {
     const tab = makeTab(opts);
@@ -392,6 +398,12 @@ export const useStore = create<AppState>((set) => ({
   setPrefsPanelOpen: (open) => set({ prefsPanelOpen: open }),
   setTweaksPanelOpen: (open) => set({ tweaksPanelOpen: open }),
   setWordCountPopover: (v) => set({ wordCountPopover: v }),
+  showStatusHud: (message) => {
+    statusHudCounter += 1;
+    set({ statusHud: { id: statusHudCounter, message } });
+  },
+  clearStatusHud: (id) =>
+    set((s) => (id === undefined || s.statusHud?.id === id ? { statusHud: null } : s)),
 
 }));
 

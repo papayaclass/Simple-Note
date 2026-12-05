@@ -1,4 +1,5 @@
 import { app, BrowserWindow, clipboard, ipcMain, dialog, shell, screen } from 'electron';
+import { spawn } from 'node:child_process';
 import { dirname, extname, join } from 'node:path';
 import { access, readFile, rename, writeFile } from 'node:fs/promises';
 import Store from 'electron-store';
@@ -504,6 +505,12 @@ app.whenReady().then(() => {
   // The clipboard module is main-only since Electron 44 (and Promise-based).
   ipcMain.handle('clipboard:readText', () => clipboard.readText());
   ipcMain.handle('clipboard:writeText', (_e, text: string) => clipboard.writeText(String(text)));
+
+  ipcMain.on('sound:playPop', () => {
+    if (process.platform !== 'darwin') return;
+    const child = spawn('afplay', ['/System/Library/Sounds/Pop.aiff'], { stdio: 'ignore' });
+    child.on('error', () => {});
+  });
 
   ipcMain.handle('file:read', async (_e, path: string) => {
     try {

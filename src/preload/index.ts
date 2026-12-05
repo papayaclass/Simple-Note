@@ -82,6 +82,9 @@ export interface SimpleNoteAPI {
     readText: () => Promise<string>;
     writeText: (text: string) => Promise<void>;
   };
+  sound: {
+    playPop: () => void;
+  };
   window: {
     setDirty: (dirty: boolean) => void;
     setTitle: (title: string) => void;
@@ -132,6 +135,9 @@ const api: SimpleNoteAPI = {
     // these go through main.
     readText: () => ipcRenderer.invoke('clipboard:readText'),
     writeText: (text) => ipcRenderer.invoke('clipboard:writeText', text),
+  },
+  sound: {
+    playPop: () => ipcRenderer.send('sound:playPop'),
   },
   window: {
     setDirty: (dirty) => ipcRenderer.send('window:setDirty', dirty),

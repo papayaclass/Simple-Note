@@ -20,6 +20,7 @@ import {
 import { PreferencesPanel } from './preferences/Panel';
 import { TweaksPanel } from './preferences/TweaksPanel';
 import { ImageLightbox } from './ImageLightbox';
+import { StatusHud } from './StatusHud';
 import { YouTubePreviewHover } from './editor/youtubePreview';
 import { reconcileMenuCommands } from './context-menu/commands';
 import './preferences/panel.css';
@@ -465,6 +466,7 @@ export function App(): JSX.Element {
       <PreferencesPanel />
       <TweaksPanel />
       <ImageLightbox />
+      <StatusHud />
       <YouTubePreviewHover />
       {wordCountPopover && (
         <div className="word-count-popover">

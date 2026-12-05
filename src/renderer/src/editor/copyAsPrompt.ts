@@ -1,4 +1,5 @@
 import type { EditorState } from 'prosemirror-state';
+import { useStore } from '../store';
 
 export function copyAsPrompt({ doc, selection }: EditorState): void {
   if (selection.empty) return;
@@ -9,7 +10,13 @@ export function copyAsPrompt({ doc, selection }: EditorState): void {
   );
   if (text === '') return;
 
-  void window.api.clipboard.writeText(text).catch((error: unknown) => {
-    console.error('無法複製為提示詞', error);
-  });
+  void window.api.clipboard.writeText(text).then(
+    () => {
+      useStore.getState().showStatusHud('已複製為提示詞');
+      window.api.sound.playPop();
+    },
+    (error: unknown) => {
+      console.error('無法複製為提示詞', error);
+    }
+  );
 }

@@ -323,6 +323,7 @@ body,
   .image-lightbox,
   .ai-modal-overlay,
   .translation-status-toast,
+  .status-hud,
   .code-block-toolbar,
   .sn-image-handle,
   .sn-image-drop-indicator,
@@ -384,4 +385,81 @@ body,
 }
 .image-lightbox-menu button:hover {
   background: var(--input-bg);
+}
+
+/* Bottom capsule status HUD (mirrors macOS HUD window aesthetic) */
+.status-hud {
+  position: fixed;
+  left: 50%;
+  bottom: 40px;
+  z-index: 200;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 11px 20px;
+  border-radius: 9999px;
+  background: rgba(246, 246, 246, 0.86);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 8px 28px rgba(0, 0, 0, 0.14),
+    0 1px 2px rgba(0, 0, 0, 0.06);
+  color: #1a1a1a;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  -webkit-app-region: no-drag;
+  opacity: 0;
+  transform: translate(-50%, 6px) scale(0.98);
+  transition:
+    opacity 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.status-hud-visible {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.status-hud-leaving {
+  opacity: 0;
+  transform: translate(-50%, 4px) scale(0.98);
+  transition:
+    opacity 250ms ease-in,
+    transform 250ms ease-in;
+}
+
+.status-hud-icon {
+  flex: 0 0 auto;
+  display: block;
+}
+
+.status-hud-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-color-scheme: dark) {
+  .status-hud {
+    background: rgba(42, 42, 44, 0.86);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow:
+      0 10px 32px rgba(0, 0, 0, 0.45),
+      0 1px 2px rgba(0, 0, 0, 0.25);
+    color: #f2f2f2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-hud,
+  .status-hud-visible,
+  .status-hud-leaving {
+    transform: translate(-50%, 0) scale(1);
+  }
 }
