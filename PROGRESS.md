@@ -1,3 +1,9 @@
+**2026-12-06：修正拖曳分頁後選單列未切回 Simple Note、本機安裝**
+
+- 修正：`src/main/tab-transfer.ts` 建立浮動幽靈視窗呼叫 `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })` 時補上 `skipTransformProcessType: true`，避免 Electron 把整個 App 轉成 macOS `UIElement` 而失去選單列控制權與 Dock 圖示。
+- 驗證：兩組 TypeScript 型別檢查與 production build 通過；比對打包後 App 與文件圖示一致；已開啟測試版並於安裝後重新啟動。未以自動化腳本模擬實體拖曳驗證。
+- 使用 Developer ID 簽署 arm64 本機版本，含 hardened runtime 與時間戳記。安裝版深度嚴格簽章檢查通過，已開啟並確認程序正在執行。本機安裝略過公證與 DMG。CDHash：807cb7e4bffb2ef1a7c36d896b1a9cb2979294f5。程式提交：4535661。
+
 **2026-12-06：分頁拖出視窗就地放大成新視窗、本機安裝**
 
 - 修正：分頁拖曳由 HTML5 Drag & Drop 改為 Pointer Events 搭配無邊框透明浮動分頁視窗，消除 macOS 拖到視窗外放開時系統先播彈回原視窗動畫的問題。放開後分頁圖示就地以 `clip-path` 動畫平滑放大填滿目的地螢幕工作區（保留選單列）並無縫銜接新視窗；支援淺色與深色模式與 `prefers-reduced-motion`，同時保留同視窗排序、分割、對調與跨視窗合併功能。
