@@ -392,7 +392,12 @@ export function registerTabTransfers(hooks: TabTransferHooks): void {
     ghostWindows.add(ghost);
     ghost.setIgnoreMouseEvents(true);
     ghost.setAlwaysOnTop(true, 'screen-saver');
-    ghost.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    // skipTransformProcessType: true prevents Electron from turning the app into
+    // a macOS UIElement (which hides the Dock icon and drops menu bar ownership).
+    ghost.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true,
+    });
 
     const current: ActiveDrag = {
       token: payload.token,
