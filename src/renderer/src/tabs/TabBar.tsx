@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useStore, Tab, fileNameFromPath } from '../store';
 import { getDocumentView } from '../DocumentView';
-import { createNewTab, stageTabForPaneMove, closeTabWithChecks, moveTabToNewWindow } from '../fileActions';
+import { createNewTab, closeTabWithChecks, moveTabToNewWindow } from '../fileActions';
 import { isSnotePath, withMarkdownExt, withSnoteExt } from '../noteFormat';
 import { isSsheetPath, withCsvExt, withSsheetExt } from '../sheet/sheetFormat';
 import { PopMenu, PopMenuState } from '../ui/PopMenu';
@@ -14,14 +14,13 @@ interface TabBarProps {
   clearTrafficLights?: boolean;
   draggingTabId?: string | null;
   tabDragActive?: boolean;
-  activeDropPaneId?: string | null;
+  dropGap?: number | null;
   onTabDragStart?: (tabId: string) => void;
-  onTabDragOverPane?: (paneId: string | null) => void;
   onTabDragEnd?: () => void;
+  onLocalTabDrop?: (tabId: string, clientX: number, clientY: number) => void;
 }
 
-export const TAB_DRAG_TYPE = 'application/x-simple-note-tab';
-const WINDOW_TAB_DRAG_TYPE = 'application/x-simple-note-window-tab';
+const DRAG_THRESHOLD_PX = 5;
 
 // The app's own lossless file name for a tab (.snote note / .ssheet sheet).
 function nativeFileName(tab: Tab): string {
@@ -33,10 +32,10 @@ export function TabBar({
   clearTrafficLights = true,
   draggingTabId,
   tabDragActive = false,
-  activeDropPaneId,
+  dropGap = null,
   onTabDragStart,
-  onTabDragOverPane,
   onTabDragEnd,
+  onLocalTabDrop,
 }: TabBarProps): JSX.Element {
   // Shallow-compared: the selector builds a new array each time, which would
   // otherwise re-render every tab bar on any store change.
@@ -55,18 +54,17 @@ export function TabBar({
   const setActiveTab = useStore((s) => s.setActiveTab);
   const setActivePane = useStore((s) => s.setActivePane);
   const addTab = useStore((s) => s.addTab);
-  const moveTabToPane = useStore((s) => s.moveTabToPane);
 
   const [menu, setMenu] = useState<PopMenuState | null>(null);
-  const [dropGap, setDropGap] = useState<number | null>(null);
-  const stripRef = useRef<HTMLDivElement | null>(null);
-  const dragToken = useRef<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
+  const activeCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (draggingTabId || tabDragActive) return;
-    setDropGap(null);
-  }, [draggingTabId, tabDragActive]);
+    return () => {
+      activeCleanupRef.current?.();
+      activeCleanupRef.current = null;
+    };
+  }, []);
 
   // A copy opens as an untitled tab; saving it asks where to put the file.
   const duplicateTab = useCallback(async (tab: Tab) => {
@@ -175,96 +173,136 @@ export function TabBar({
     [duplicateTab, saveAsCopy, exportMarkdown, exportCsv]
   );
 
-  const gapAt = useCallback((clientX: number): number => {
-    const elements = stripRef.current?.querySelectorAll<HTMLElement>('.tab');
-    if (elements) {
-      for (let i = 0; i < elements.length; i += 1) {
-        const rect = elements[i].getBoundingClientRect();
-        if (clientX < rect.left + rect.width / 2) return i;
-      }
-    }
-    return tabs.length;
-  }, [tabs.length]);
+  const handleTabPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>, tab: Tab) => {
+      if (e.button !== 0 || renamingId === tab.id) return;
+      if (e.target instanceof Element && e.target.closest('.tab-close, .tab-rename')) return;
 
-  const onStripDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
-    if (!e.nativeEvent.isTrusted || !e.dataTransfer.types.includes(TAB_DRAG_TYPE)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.dataTransfer.dropEffect = 'move';
-    onTabDragOverPane?.(paneId);
-    setDropGap(gapAt(e.clientX));
-  }, [gapAt, onTabDragOverPane, paneId]);
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const pointerId = e.pointerId;
+      const el = e.currentTarget;
+      let started = false;
+      let token: string | null = null;
+      let rafId: number | null = null;
 
-  const onDrop = useCallback((e: React.DragEvent) => {
-    if (!e.nativeEvent.isTrusted || !e.dataTransfer.types.includes(TAB_DRAG_TYPE)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const tabId = e.dataTransfer.getData(TAB_DRAG_TYPE);
-    const token = e.dataTransfer.getData(WINDOW_TAB_DRAG_TYPE);
-    const index = gapAt(e.clientX);
-    setDropGap(null);
-    onTabDragEnd?.();
-    void (async () => {
-      const s = useStore.getState();
-      if (s.tabs.some((t) => t.id === tabId)) {
-        const source = s.panes.find((p) => p.tabIds.includes(tabId));
-        if (source?.id !== paneId) await stageTabForPaneMove(tabId);
-        moveTabToPane(tabId, paneId, index);
-      } else if (token) {
-        try {
-          if (await window.api.window.moveTabHere(token, paneId, index)) return;
-        } catch (error) {
-          console.error('Failed to merge tab into this window:', error);
+      const teardown = (): void => {
+        window.removeEventListener('pointermove', onMove, true);
+        window.removeEventListener('pointerup', onUp, true);
+        window.removeEventListener('pointercancel', onCancel, true);
+        window.removeEventListener('keydown', onKeyDown, true);
+        window.removeEventListener('blur', onCancel);
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
         }
-        window.alert('分頁未能完成移動，來源分頁仍保留在原視窗。');
-      }
-    })();
-  }, [gapAt, moveTabToPane, onTabDragEnd, paneId]);
+        if (started) {
+          try {
+            el.releasePointerCapture(pointerId);
+          } catch {
+            // Capture may already be released.
+          }
+        }
+        activeCleanupRef.current = null;
+      };
 
-  const showDropLine = dropGap !== null && activeDropPaneId === paneId;
+      const onMove = (ev: PointerEvent): void => {
+        if (ev.pointerId !== pointerId) return;
+        if (!started) {
+          if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_THRESHOLD_PX) return;
+          started = true;
+          token = crypto.randomUUID();
+          setActiveTab(tab.id);
+          onTabDragStart?.(tab.id);
+          try {
+            el.setPointerCapture(pointerId);
+          } catch {
+            // ignore
+          }
+          const rect = el.getBoundingClientRect();
+          window.api.window.beginTabDrag({
+            token,
+            tabId: tab.id,
+            title: tab.fileName,
+            dirty: tab.dirty,
+            width: rect.width,
+            height: rect.height,
+            offsetX: startX - rect.left,
+            offsetY: startY - rect.top,
+          });
+          return;
+        }
+        if (rafId !== null || !token) return;
+        const currentToken = token;
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          window.api.window.updateTabDrag(currentToken);
+        });
+      };
+
+      const onCancel = (): void => {
+        const activeToken = token;
+        token = null;
+        const wasStarted = started;
+        teardown();
+        if (wasStarted && activeToken) {
+          window.api.window.cancelTabDrag(activeToken);
+          onTabDragEnd?.();
+        }
+      };
+
+      const onKeyDown = (ev: KeyboardEvent): void => {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          onCancel();
+        }
+      };
+
+      const onUp = (ev: PointerEvent): void => {
+        if (ev.pointerId !== pointerId) return;
+        const activeToken = token;
+        token = null;
+        const wasStarted = started;
+        teardown();
+        if (!wasStarted || !activeToken) return;
+        onTabDragEnd?.();
+        void window.api.window.endTabDrag(activeToken).then((result) => {
+          if (result.action === 'local') {
+            onLocalTabDrop?.(tab.id, result.clientX, result.clientY);
+          }
+        });
+      };
+
+      activeCleanupRef.current?.();
+      activeCleanupRef.current = onCancel;
+      window.addEventListener('pointermove', onMove, true);
+      window.addEventListener('pointerup', onUp, true);
+      window.addEventListener('pointercancel', onCancel, true);
+      window.addEventListener('keydown', onKeyDown, true);
+      window.addEventListener('blur', onCancel);
+    },
+    [onLocalTabDrop, onTabDragEnd, onTabDragStart, renamingId, setActiveTab]
+  );
+
+  const showDropLine = dropGap !== null;
 
   return (
     <div
       className={`tab-bar${clearTrafficLights ? ' clear-traffic-lights' : ''}${tabDragActive ? ' tab-drag-active' : ''}`}
-      onDragLeave={(e) => {
-        if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
-        setDropGap(null);
-        onTabDragOverPane?.(null);
-      }}
+      data-pane-id={paneId}
     >
-      <div className="tab-strip" ref={stripRef} onDragOver={onStripDragOver} onDrop={onDrop}>
+      <div className="tab-strip">
         {tabs.map((tab, i) => (
           <div className="tab-slot" key={tab.id}>
             {showDropLine && dropGap === i && <div className="tab-drop-line" />}
             <div
-              className={`tab${tab.id === activeTabId ? ' active' : ''}`}
-              draggable={renamingId !== tab.id}
+              className={`tab${tab.id === activeTabId ? ' active' : ''}${draggingTabId === tab.id ? ' dragging' : ''}`}
               onClick={() => setActiveTab(tab.id)}
               onAuxClick={(e) => {
                 if (e.button === 1) void closeTabWithChecks(tab.id);
               }}
               onContextMenu={(e) => openContext(e, tab)}
-              onDragStart={(e) => {
-                const token = crypto.randomUUID();
-                dragToken.current = token;
-                setActiveTab(tab.id);
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData(TAB_DRAG_TYPE, tab.id);
-                e.dataTransfer.setData(WINDOW_TAB_DRAG_TYPE, token);
-                window.api.window.beginTabDrag(token, tab.id);
-                onTabDragStart?.(tab.id);
-              }}
-              onDragEnd={() => {
-                const token = dragToken.current;
-                dragToken.current = null;
-                if (token) {
-                  void window.api.window.endTabDrag(token).then((point) => {
-                    if (point) void moveTabToNewWindow(tab.id, point);
-                  });
-                }
-                setDropGap(null);
-                onTabDragEnd?.();
-              }}
+              onPointerDown={(e) => handleTabPointerDown(e, tab)}
               title={tab.filePath ?? tab.fileName}
             >
               {renamingId === tab.id ? (

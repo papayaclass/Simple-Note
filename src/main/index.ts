@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, ipcMain, dialog, shell, screen } from 'electron';
+import { app, BrowserWindow, clipboard, ipcMain, dialog, nativeTheme, shell, screen } from 'electron';
 import { spawn } from 'node:child_process';
 import { dirname, extname, join } from 'node:path';
 import { access, readFile, rename, writeFile } from 'node:fs/promises';
@@ -8,7 +8,7 @@ import { getPreferences, setPreference, setAllPreferences } from './preferences.
 import { getYouTubePreview } from './youtube-preview.js';
 import { runAI } from './openrouter.js';
 import { readImageAsDataUrl } from './images.js';
-import { registerTabTransfers, TEAR_OFF_OFFSET } from './tab-transfer.js';
+import { isTabGhostWindow, registerTabTransfers } from './tab-transfer.js';
 
 app.setName('Simple Note');
 
@@ -121,6 +121,11 @@ interface PendingDocument {
 const pendingOpenByWebContents = new Map<number, PendingDocument[]>();
 const readyWebContents = new Set<number>();
 const startupOpenResults = new Map<number, Promise<boolean>>();
+const rendererReadyResolvers = new Map<number, () => void>();
+
+function getAppWindows(): BrowserWindow[] {
+  return BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && !isTabGhostWindow(win));
+}
 
 function queueDocumentForWindow(win: BrowserWindow, doc: PendingDocument): void {
   const wcId = win.webContents.id;
@@ -186,7 +191,7 @@ function bringWindowForward(win: BrowserWindow): void {
 }
 
 function openPathInExistingWindow(path: string): void {
-  const windows = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed());
+  const windows = getAppWindows();
   const lastActive =
     lastActiveWindow && !lastActiveWindow.isDestroyed() ? lastActiveWindow : null;
   const target = BrowserWindow.getFocusedWindow() ?? lastActive ?? windows.at(-1) ?? null;
@@ -242,7 +247,7 @@ function getRestoredBounds(): WindowBounds {
 // down-right from the current one so multiple windows don't stack exactly on
 // top of each other.
 function getNewWindowBounds(): WindowBounds {
-  const ref = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().at(-1) ?? null;
+  const ref = BrowserWindow.getFocusedWindow() ?? getAppWindows().at(-1) ?? null;
   if (ref && !ref.isDestroyed()) {
     const b = ref.getNormalBounds();
     const cascaded: WindowBounds = {
@@ -264,16 +269,16 @@ function persistWindowBounds(win: BrowserWindow): void {
   windowStore.set('bounds', win.getBounds());
 }
 
-function createWindow(openPath?: string, at?: { x: number; y: number }): BrowserWindow {
-  const bounds = getNewWindowBounds();
-  if (at) {
-    bounds.x = Math.round(at.x - TEAR_OFF_OFFSET.x);
-    bounds.y = Math.round(at.y - TEAR_OFF_OFFSET.y);
-  }
+function createWindow(
+  openPath?: string,
+  boundsOverride?: WindowBounds,
+  opts?: { deferShow?: boolean }
+): BrowserWindow {
+  const bounds = boundsOverride ?? getNewWindowBounds();
   const win = new BrowserWindow({
     ...bounds,
     titleBarStyle: 'hiddenInset',
-    backgroundColor: '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1a1a1a' : '#ffffff',
     show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -287,9 +292,11 @@ function createWindow(openPath?: string, at?: { x: number; y: number }): Browser
   const wcId = win.webContents.id;
   if (openPath) queuePathForWindow(win, openPath);
 
-  win.on('ready-to-show', () => {
-    win.show();
-  });
+  if (!opts?.deferShow) {
+    win.on('ready-to-show', () => {
+      win.show();
+    });
+  }
 
   win.on('focus', () => {
     lastActiveWindow = win;
@@ -300,6 +307,8 @@ function createWindow(openPath?: string, at?: { x: number; y: number }): Browser
     pendingOpenByWebContents.delete(wcId);
     readyWebContents.delete(wcId);
     startupOpenResults.delete(wcId);
+    rendererReadyResolvers.get(wcId)?.();
+    rendererReadyResolvers.delete(wcId);
   });
 
   let saveTimer: NodeJS.Timeout | null = null;
@@ -472,7 +481,7 @@ function newTabOrWindow(): void {
 // re-issue app.quit() after their async dirty-check (see proceedClose).
 app.on('before-quit', () => {
   isQuitting = true;
-  const ref = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().at(-1) ?? null;
+  const ref = BrowserWindow.getFocusedWindow() ?? getAppWindows().at(-1) ?? null;
   if (ref) persistWindowBounds(ref);
 });
 
@@ -488,7 +497,27 @@ function imageMimeToExt(mime: string): string {
 }
 
 app.whenReady().then(() => {
-  registerTabTransfers();
+  registerTabTransfers({
+    createDetachedWindow: (doc, bounds) => {
+      const win = createWindow(undefined, bounds, { deferShow: true });
+      const wcId = win.webContents.id;
+      queueDocumentForWindow(win, doc);
+      const readyToShow = new Promise<void>((resolve) => {
+        win.once('ready-to-show', () => resolve());
+      });
+      const rendererReady = new Promise<void>((resolve) => {
+        rendererReadyResolvers.set(wcId, () => {
+          // Give React one tick after receiving file:openInTab to paint the tab.
+          setTimeout(resolve, 48);
+        });
+      });
+      const ready = Promise.race([
+        Promise.all([readyToShow, rendererReady]).then(() => undefined),
+        new Promise<void>((resolve) => setTimeout(resolve, 1800)),
+      ]);
+      return { win, ready };
+    },
+  });
   buildMenu({
     onNew: () => newTabOrWindow(),
     onOpen: () => void openViaDialog(),
@@ -524,17 +553,15 @@ app.whenReady().then(() => {
   );
   // "開啟在新視窗" from a tab's context menu: the renderer hands over the tab's
   // content and closes its own copy, so the tab moves rather than duplicates.
-  // A tab dragged out of every window also lands here, with the drop point.
-  ipcMain.on('window:moveTab', (_e, doc: PendingDocument, at?: { x: number; y: number }) => {
-    const point = at && Number.isFinite(at.x) && Number.isFinite(at.y) ? at : undefined;
-    const win = createWindow(undefined, point);
+  ipcMain.on('window:moveTab', (_e, doc: PendingDocument) => {
+    const win = createWindow();
     queueDocumentForWindow(win, doc);
   });
 
   // "全部儲存" from a tab's context menu: save every dirty tab in every window,
   // one window at a time so save dialogs for untitled tabs don't overlap.
   ipcMain.handle('window:saveAll', async () => {
-    for (const win of BrowserWindow.getAllWindows()) {
+    for (const win of getAppWindows()) {
       if (win.isDestroyed()) continue;
       await win.webContents.executeJavaScript('window.__simpleNote_save?.()').catch(() => false);
     }
@@ -753,6 +780,10 @@ app.whenReady().then(() => {
     if (!result) {
       result = flushPendingPaths(BrowserWindow.fromWebContents(e.sender));
       startupOpenResults.set(e.sender.id, result);
+      void result.finally(() => {
+        rendererReadyResolvers.get(e.sender.id)?.();
+        rendererReadyResolvers.delete(e.sender.id);
+      });
     }
     return result;
   });
@@ -770,7 +801,7 @@ app.whenReady().then(() => {
   }
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (getAppWindows().length === 0) createWindow();
   });
 });
 

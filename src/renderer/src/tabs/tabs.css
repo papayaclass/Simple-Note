@@ -53,15 +53,16 @@
   border-radius: 6px;
   font-size: 13px;
   color: var(--fg-muted);
-  cursor: default;
+  cursor: grab;
   white-space: nowrap;
   -webkit-app-region: no-drag;
 }
-.tab[draggable='true'] {
-  cursor: grab;
-}
-.tab[draggable='true']:active {
+.tab:active,
+.tab.dragging {
   cursor: grabbing;
+}
+.tab.dragging {
+  opacity: 0.35;
 }
 .tab:hover {
   background: var(--hover-bg, rgba(127, 127, 127, 0.1));

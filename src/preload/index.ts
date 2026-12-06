@@ -19,6 +19,31 @@ export interface OpenDocumentPayload {
   frontMatter?: string;
 }
 
+export interface TabDragStartPayload {
+  token: string;
+  tabId: string;
+  title: string;
+  dirty: boolean;
+  width: number;
+  height: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+export interface TabDragHoverInfo {
+  token: string;
+  tabId: string;
+  isSource: boolean;
+  clientX: number;
+  clientY: number;
+}
+
+export type TabDragEndResult =
+  | { action: 'none' }
+  | { action: 'local'; clientX: number; clientY: number }
+  | { action: 'merged' }
+  | { action: 'detach' };
+
 export interface SimpleNoteAPI {
   prefs: {
     get: () => Promise<Record<string, unknown>>;
@@ -89,14 +114,15 @@ export interface SimpleNoteAPI {
     setDirty: (dirty: boolean) => void;
     setTitle: (title: string) => void;
     close: () => void;
-    moveTabToNewWindow: (doc: OpenDocumentPayload, at?: { x: number; y: number }) => void;
-    moveToPoint: (x: number, y: number) => void;
-    beginTabDrag: (token: string, tabId: string) => void;
-    endTabDrag: (token: string) => Promise<{ x: number; y: number } | null>;
-    moveTabHere: (token: string, paneId: string, index: number) => Promise<boolean>;
+    moveTabToNewWindow: (doc: OpenDocumentPayload) => void;
+    beginTabDrag: (payload: TabDragStartPayload) => void;
+    updateTabDrag: (token: string) => void;
+    cancelTabDrag: (token: string) => void;
+    endTabDrag: (token: string) => Promise<TabDragEndResult>;
     saveAll: () => Promise<void>;
   };
   onTabDragState: (handler: (active: boolean) => void) => () => void;
+  onTabDragHover: (handler: (info: TabDragHoverInfo | null) => void) => () => void;
   onMenu: (handler: (command: string) => void) => () => void;
   onOpenInTab: (handler: (payload: OpenDocumentPayload) => void) => () => void;
   notifyReady: () => Promise<boolean>;
@@ -143,17 +169,22 @@ const api: SimpleNoteAPI = {
     setDirty: (dirty) => ipcRenderer.send('window:setDirty', dirty),
     setTitle: (title) => ipcRenderer.send('window:setTitle', title),
     close: () => ipcRenderer.send('window:close'),
-    moveTabToNewWindow: (doc, at) => ipcRenderer.send('window:moveTab', doc, at),
-    moveToPoint: (x, y) => ipcRenderer.send('window:moveToPoint', x, y),
-    beginTabDrag: (token, tabId) => ipcRenderer.send('window:beginTabDrag', token, tabId),
+    moveTabToNewWindow: (doc) => ipcRenderer.send('window:moveTab', doc),
+    beginTabDrag: (payload) => ipcRenderer.send('window:beginTabDrag', payload),
+    updateTabDrag: (token) => ipcRenderer.send('window:updateTabDrag', token),
+    cancelTabDrag: (token) => ipcRenderer.send('window:cancelTabDrag', token),
     endTabDrag: (token) => ipcRenderer.invoke('window:endTabDrag', token),
-    moveTabHere: (token, paneId, index) => ipcRenderer.invoke('window:moveTabHere', token, paneId, index),
     saveAll: () => ipcRenderer.invoke('window:saveAll'),
   },
   onTabDragState: (handler) => {
     const listener = (_e: unknown, active: boolean) => handler(active);
     ipcRenderer.on('window:tabDragState', listener);
     return () => ipcRenderer.removeListener('window:tabDragState', listener);
+  },
+  onTabDragHover: (handler) => {
+    const listener = (_e: unknown, info: TabDragHoverInfo | null) => handler(info);
+    ipcRenderer.on('window:tabDragHover', listener);
+    return () => ipcRenderer.removeListener('window:tabDragHover', listener);
   },
   onMenu: (handler) => {
     type Listener = Parameters<typeof ipcRenderer.on>[1];
