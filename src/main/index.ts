@@ -431,6 +431,23 @@ function sendToFocused(channel: string): void {
 const openFile = promisify(execFile);
 const preparingPrintPreview = new WeakSet<BrowserWindow>();
 
+// Chromium fills the @page margin area with the BrowserWindow's base
+// backgroundColor during printToPDF. In dark mode that base is #1a1a1a, which
+// turns the PDF margins dark grey/black around the white content box. Force a
+// white window background while rendering the PDF and restore afterwards.
+async function renderWindowToPdf(win: BrowserWindow): Promise<Buffer> {
+  const restoreColor = nativeTheme.shouldUseDarkColors ? '#1a1a1a' : '#ffffff';
+  const needsWhite = restoreColor !== '#ffffff';
+  if (needsWhite) win.setBackgroundColor('#ffffff');
+  try {
+    return await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true });
+  } finally {
+    if (needsWhite && !win.isDestroyed()) {
+      win.setBackgroundColor(restoreColor);
+    }
+  }
+}
+
 async function openPrintPreview(win: BrowserWindow): Promise<void> {
   if (preparingPrintPreview.has(win)) return;
   preparingPrintPreview.add(win);
@@ -439,7 +456,7 @@ async function openPrintPreview(win: BrowserWindow): Promise<void> {
   try {
     // Chromium's macOS print panel does not receive the page count. Paginate
     // first so Preview can show the actual pages and print a selected range.
-    const pdf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true });
+    const pdf = await renderWindowToPdf(win);
     directory = await mkdtemp(join(app.getPath('temp'), 'simple-note-print-'));
     const path = join(directory, 'Simple Note 列印預覽.pdf');
     await writeFile(path, pdf);
@@ -728,7 +745,7 @@ app.whenReady().then(() => {
     const win = BrowserWindow.fromWebContents(e.sender);
     if (!win || win.isDestroyed()) return { ok: false };
     try {
-      const pdf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true });
+      const pdf = await renderWindowToPdf(win);
       if (!(await writeFileReporting(path, pdf))) return { ok: false };
       return { ok: true, path };
     } catch (err) {

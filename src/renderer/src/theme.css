@@ -256,6 +256,7 @@ body,
 @media print {
   @page {
     margin: 18mm;
+    background: #ffffff;
   }
 
   :root {
