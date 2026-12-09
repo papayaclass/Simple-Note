@@ -1,3 +1,10 @@
+**2026-12-09：微調面板橫排與標題邊距、移除偏好設定與多餘右鍵指令、本機安裝**
+
+- 微調面板每列改為「標題、滑桿、數值」橫排，依版面與標題一～三分組，新增各級標題上／下邊距（0～80 px，預設 0）；面板 280px 以下時滑桿換到第二行。
+- 移除偏好設定面板、中英互譯（OpenRouter）與 API Keys，啟動時刪除舊版存下的 `openRouterApiKey` 等欄位；右鍵選單固定為移除超連結、轉成純文字、在 Google 搜尋，其餘轉換指令與編輯選單對應項目、`opencc-js`、`pinyin-pro`、嘸蝦米字典一併刪除。Shift+Cmd+C 複製為提示詞保留。
+- 驗證：兩組 TypeScript 型別檢查與 production build 通過；以 CDP 確認微調面板版面、標題邊距 computed margin（40px／20px）、窄面板換行與右鍵選單只剩三項。
+- 使用 Developer ID 簽署 arm64 本機版本，含 hardened runtime 與時間戳記，深度嚴格簽章檢查通過，已開啟。本機安裝略過公證與 DMG。CDHash：cf3514e5b2c25534dff42dbd9660b43012a2c289。程式提交：3f604bb。
+
 **2026-12-06：修正拖曳分頁後選單列未切回 Simple Note、本機安裝**
 
 - 修正：`src/main/tab-transfer.ts` 建立浮動幽靈視窗呼叫 `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })` 時補上 `skipTransformProcessType: true`，避免 Electron 把整個 App 轉成 macOS `UIElement` 而失去選單列控制權與 Dock 圖示。
