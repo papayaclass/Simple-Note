@@ -118,16 +118,16 @@ Cmd+F 尋找、Opt+Cmd+F 尋找並取代、Cmd+G / Shift+Cmd+G 下一個／上�
 
 使用 Zustand，存放分頁、窗格與偏好設定。`dirty` 旗標由編輯器（或試算表）的變更觸發；`fileName` 從 `filePath` 衍生（去掉 `.md` / `.snote` / `.ssheet`，`.csv` 刻意保留，讓使用者看得出是會遺失格式的格式）。`Preferences` 同時定義於 `src/renderer/src/store.ts` 與 `src/main/preferences.ts`，**新增偏好欄位時兩邊都要改**，並且要更新 `App.tsx` 內把 preference 套用到 CSS variable 的 `useEffect`。
 
-**右鍵選單與文字轉換 (`src/renderer/src/context-menu/`)**
+**右鍵選單 (`src/renderer/src/context-menu/`)**
 
-命令清單集中在 `commands.ts` 的 `MENU_COMMANDS`（`transforms.ts` 內的 `opencc-js`、`pinyin-pro` 與嘸蝦米字典都以動態 `import()` 在第一次使用時才載入，不要改回靜態 import，否則主程式會多出約 1.4 MB）：簡轉繁（`opencc-js`）、半形標點轉全形、清除格式、移除超連結（命令 key 仍是舊名 `stripLinksAndCitations`，保留使用者自訂的順序與名稱）、段落／分行轉換、字數統計、拼音查詢（`pinyin-pro`）、嘸蝦米查碼、Google 搜尋，以及中英互譯（透過 main 端 `openrouter.ts` 的 `ai:run` 呼叫 OpenRouter，需在偏好設定的 API Keys 填金鑰；結果一律取代選取文字）。使用者可在偏好設定「右鍵選單」頁調整順序、顯示與名稱、插入分隔線，存在 `preferences.menuCommands`；新增命令時 `reconcileMenuCommands` 會把它插到原本順序中的相鄰位置。部分命令也能從 macOS 應用選單（編輯 → ...）叫出：`App.tsx` 送出 `window.dispatchEvent(new CustomEvent('simple-note:command', ...))`，由 `ContextMenu.tsx` 接收；每個分頁各有一個 ContextMenu，只有作用中分頁（以 `.document-view` 的 `data-tab-id` 比對）會執行。右鍵選單開啟後會用 `useLayoutEffect` 量測尺寸並把位置夾進可視範圍，過長時靠 CSS `max-height` + `overflow-y` 捲動。
+編輯器右鍵選單固定只有三項（依序）：移除超連結（整份文件）、轉成純文字（清除選取文字的格式）、在 Google 搜尋。偏好設定面板、中英互譯（OpenRouter）、右鍵選單自訂與其他文字轉換指令都已移除，`src/main/preferences.ts` 啟動時會刪掉舊版存下的 `openRouterApiKey`、`menuCommands` 等欄位。右鍵選單開啟後會用 `useLayoutEffect` 量測尺寸並把位置夾進可視範圍。
 
 - 分頁右鍵選單必須透過 portal 掛在 `document.body`，並明確設定 `-webkit-app-region: no-drag`，避免分頁列的視窗拖曳區攔截選單點擊。
 
 **樣式與排版**
 
 - 全域樣式：`src/renderer/src/theme.css`、`editor.css`。版面寬度／行高／段落間距／清單符號間距／頂端 padding 都是 CSS 變數，由 `App.tsx` 從 preferences 動態設定（`--page-width`、`--line-height`、`--paragraph-spacing`、`--list-marker-gap`、`--top-padding`）。
-- 版面寬度、段落間距、清單符號間距、上方留白與標題大小的滑桿在「微調面板」(`preferences/TweaksPanel.tsx`，應用程式選單 → 微調面板⋯，Opt+Cmd+T)，不在偏好設定裡。面板是沒有遮罩的浮動 div，拖曳標題列移動、CSS `resize: both` 縮放，滑桿用 auto-fill grid 隨寬度換欄；改動即時寫入 store 並 `prefs.set` 存檔，不走取消／確定。偏好設定面板因此只在按「確定」時寫回它自己管的欄位 (右鍵選單、API Keys)，避免舊 draft 蓋掉微調面板的改動。新增空白筆記的第一行一律是內文。
+- 版面寬度、段落間距、清單符號間距、上方留白，以及標題一～三的大小與上／下邊距，都在「微調面板」(`preferences/TweaksPanel.tsx`，應用程式選單 → 微調面板⋯，Opt+Cmd+T)；App 沒有偏好設定面板。面板是沒有遮罩的浮動 div，拖曳標題列移動、CSS `resize: both` 縮放；每列「標題、滑桿、數值」橫排，面板拉寬時以 auto-fill grid 排成多欄，寬度 280px 以下由 container query 把滑桿換到第二行。改動即時寫入 store 並 `prefs.set` 存檔。標題邊距以 `--heading-N-margin-top/bottom` 套在標題的 `.bn-block-content` margin（不可用 padding，側邊把手以內容區頂端定位）。新增空白筆記的第一行一律是內文。
 - 「清單符號間距」對應 `listMarkerGap`（預設 4 px，範圍 0～32 px），套用至 Toggle、項目符號、編號與核取方塊。Toggle 的箭頭寬度由父 `.bn-block` 定義 `--sn-toggle-button-size: 24px`，直接子 `.bn-block-group` 的縮排為箭頭寬度加上 `--list-marker-gap`，讓內文與標題文字保持對齊；不可只調整標題的 gap 而保留預設 24 px 子區塊縮排。一般清單的子區塊縮排維持原樣。
 - 視窗使用 `titleBarStyle: 'hiddenInset'`，拖曳視窗靠分頁列 `.tab-bar` 的 `-webkit-app-region: drag`（互動元件各自設 `no-drag`）；第一個窗格的分頁列 (`.clear-traffic-lights`) 左側固定讓出 78px 給紅綠燈按鈕。
 - 顏色以 `theme.css` `:root` 的 CSS 變數定義，深色模式跟隨系統 `prefers-color-scheme`；試算表另有自己的色票變數（`sheet/sheet.css`）。

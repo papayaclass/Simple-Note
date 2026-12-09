@@ -5,7 +5,6 @@ export interface MenuHandlers {
   onOpen: () => void;
   onSave: () => void;
   onPrint: () => void;
-  onPreferences: () => void;
   onCommand: (cmd: string) => void;
 }
 
@@ -16,11 +15,6 @@ export function buildMenu(h: MenuHandlers): void {
       submenu: [
         { role: 'about' },
         { type: 'separator' },
-        {
-          label: '偏好設定…',
-          accelerator: 'Alt+CmdOrCtrl+P',
-          click: () => h.onPreferences(),
-        },
         {
           label: '微調面板⋯',
           accelerator: 'Alt+CmdOrCtrl+T',
@@ -92,27 +86,6 @@ export function buildMenu(h: MenuHandlers): void {
           label: '找上一個',
           accelerator: 'Shift+CmdOrCtrl+G',
           click: () => h.onCommand('find-prev'),
-        },
-        { type: 'separator' },
-        {
-          label: '簡體轉繁體',
-          click: () => h.onCommand('s2t'),
-        },
-        {
-          label: '半形標點轉全形',
-          click: () => h.onCommand('half2full'),
-        },
-        {
-          label: '清除所有格式',
-          click: () => h.onCommand('clear-format'),
-        },
-        {
-          label: '移除段落符號',
-          click: () => h.onCommand('remove-paragraph-breaks'),
-        },
-        {
-          label: '字數統計',
-          click: () => h.onCommand('word-count'),
         },
       ],
     },

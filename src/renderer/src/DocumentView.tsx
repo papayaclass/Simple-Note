@@ -26,7 +26,6 @@ export interface DocumentViewHandle {
   lossyFeatures: () => string[];
   hasContent: () => boolean;
   pastePlainText: () => void;
-  removeParagraphBreaks: () => void;
   focusLastBlock: () => void;
   focus: () => void;
   // Find & replace bar (menu commands 尋找 / 尋找並取代 / 找下一個 / 找上一個).
@@ -206,7 +205,6 @@ export const DocumentView = memo(function DocumentView({ tabId, active }: Props)
     lossyFeatures: () => [],
     hasContent: () => false,
     pastePlainText: () => {},
-    removeParagraphBreaks: () => {},
     focusLastBlock: () => {},
     focus: () => {},
     openFind: () => {},
@@ -221,7 +219,6 @@ export const DocumentView = memo(function DocumentView({ tabId, active }: Props)
   viewApiRef.current.lossyFeatures = documentLossyFeatures;
   viewApiRef.current.hasContent = hasContent;
   viewApiRef.current.pastePlainText = () => handleRef.current?.pastePlainText();
-  viewApiRef.current.removeParagraphBreaks = () => handleRef.current?.removeParagraphBreaks();
   viewApiRef.current.focusLastBlock = () => handleRef.current?.focusLastBlock();
   viewApiRef.current.focus = () => handleRef.current?.focus();
   viewApiRef.current.openFind = openFind;

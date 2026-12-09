@@ -18,13 +18,11 @@ import {
   receiveTransferredTab,
   finishTabTransfer,
 } from './fileActions';
-import { PreferencesPanel } from './preferences/Panel';
 import { TweaksPanel } from './preferences/TweaksPanel';
 import { ImageLightbox } from './ImageLightbox';
 import { StatusHud } from './StatusHud';
 import { YouTubePreviewHover } from './editor/youtubePreview';
-import { reconcileMenuCommands } from './context-menu/commands';
-import './preferences/panel.css';
+import './context-menu/contextMenu.css';
 
 // Matches `.workspace-shell.split .editor-pane { min-width }` in theme.css.
 const MIN_PANE_WIDTH = 220;
@@ -100,10 +98,6 @@ export function App(): JSX.Element {
   const splitTabBesidePane = useStore((s) => s.splitTabBesidePane);
   const swapPaneTabs = useStore((s) => s.swapPaneTabs);
   const preferences = useStore((s) => s.preferences);
-  const setPreferences = useStore((s) => s.setPreferences);
-  const setPrefsOpen = useStore((s) => s.setPrefsPanelOpen);
-  const wordCountPopover = useStore((s) => s.wordCountPopover);
-  const setWordCountPopover = useStore((s) => s.setWordCountPopover);
   const [draggedTabId, setDraggedTabId] = useState<string | null>(null);
   const [tabDragActive, setTabDragActive] = useState(false);
   const [tabDropTarget, setTabDropTarget] = useState<{ paneId: string; index: number } | null>(null);
@@ -208,6 +202,10 @@ export function App(): JSX.Element {
     r.setProperty('--heading-1-size', `${preferences.heading1Scale}em`);
     r.setProperty('--heading-2-size', `${preferences.heading2Scale}em`);
     r.setProperty('--heading-3-size', `${preferences.heading3Scale}em`);
+    for (const level of [1, 2, 3] as const) {
+      r.setProperty(`--heading-${level}-margin-top`, `${preferences[`heading${level}MarginTop`]}px`);
+      r.setProperty(`--heading-${level}-margin-bottom`, `${preferences[`heading${level}MarginBottom`]}px`);
+    }
     r.setProperty('--side-menu-block-height', `${preferences.lineHeight}em`);
     r.setProperty('--side-menu-heading-1-height', `${preferences.heading1Scale * 1.25}em`);
     r.setProperty('--side-menu-heading-2-height', `${preferences.heading2Scale * 1.3}em`);
@@ -215,25 +213,15 @@ export function App(): JSX.Element {
     document.documentElement.setAttribute('data-code-wrap', preferences.codeWrap ? 'true' : 'false');
   }, [preferences]);
 
-  // Preferences are restored before mount; normalize the command list, then
-  // tell main this window is ready for any queued Finder opens. Without one the
-  // window keeps its starter tab: a blank, unsaved note.
+  // Preferences are restored before mount; tell main this window is ready for
+  // any queued Finder opens. Without one the window keeps its starter tab: a
+  // blank, unsaved note.
   useEffect(() => {
     // StrictMode remounts effects; initialization must only run once per window.
     if (startupInitialized.current) return;
     startupInitialized.current = true;
-    (async () => {
-      const stored = useStore.getState().preferences;
-      const menuCommands = reconcileMenuCommands(stored.menuCommands);
-      const menuCommandsChanged =
-        JSON.stringify(menuCommands) !== JSON.stringify(stored.menuCommands ?? []);
-      setPreferences({ ...stored, menuCommands });
-      // Persist registry additions immediately so they become real rows in the
-      // customizable preferences list, not temporary context-menu-only items.
-      if (menuCommandsChanged) await window.api.prefs.set('menuCommands', menuCommands);
-      await window.api.notifyReady();
-    })();
-  }, [setPreferences]);
+    void window.api.notifyReady();
+  }, []);
 
   // Keep the OS window title / edited-dot in sync with the active tab.
   useEffect(() => {
@@ -374,9 +362,6 @@ export function App(): JSX.Element {
           if (s.tabs.length > 1) void closeTabWithChecks(id);
           else window.api.window.close();
           break;
-        case 'preferences':
-          setPrefsOpen(true);
-          break;
         case 'tweaks': {
           s.setTweaksPanelOpen(!s.tweaksPanelOpen);
           break;
@@ -396,19 +381,10 @@ export function App(): JSX.Element {
         case 'paste-plain':
           getDocumentView(id)?.pastePlainText();
           break;
-        case 'remove-paragraph-breaks':
-          getDocumentView(id)?.removeParagraphBreaks();
-          break;
-        case 's2t':
-        case 'half2full':
-        case 'clear-format':
-        case 'word-count':
-          window.dispatchEvent(new CustomEvent('simple-note:command', { detail: cmd }));
-          break;
       }
     });
     return off;
-  }, [setPrefsOpen]);
+  }, []);
 
   return (
     <div className="window-root">
@@ -479,34 +455,10 @@ export function App(): JSX.Element {
         </div>
       </div>
 
-      <PreferencesPanel />
       <TweaksPanel />
       <ImageLightbox />
       <StatusHud />
       <YouTubePreviewHover />
-      {wordCountPopover && (
-        <div className="word-count-popover">
-          <div className="word-count-row">
-            <span>字元數</span>
-            <span>{wordCountPopover.chars}</span>
-          </div>
-          <div className="word-count-row">
-            <span>不含空白</span>
-            <span>{wordCountPopover.charsNoSpace}</span>
-          </div>
-          <div className="word-count-row">
-            <span>中文字</span>
-            <span>{wordCountPopover.chinese}</span>
-          </div>
-          <div className="word-count-row">
-            <span>英文字 (words)</span>
-            <span>{wordCountPopover.count}</span>
-          </div>
-          <button className="word-count-close" onClick={() => setWordCountPopover(null)}>
-            完成
-          </button>
-        </div>
-      )}
     </div>
   );
 }

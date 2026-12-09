@@ -21,7 +21,6 @@ import { BlankFirstLineFormat, useStore } from '../store';
 import { setEditorNoteDir, dirOf } from './noteDir';
 import { OPENABLE_FILE_RE, openFileInTab } from '../fileActions';
 import { ContextMenu } from '../context-menu/ContextMenu';
-import { removeParagraphBreaks } from '../context-menu/removeParagraphBreaks';
 import { copyAsPrompt } from './copyAsPrompt';
 
 export interface EditorHandle {
@@ -34,7 +33,6 @@ export interface EditorHandle {
   focusLastBlock: () => void;
   focus: () => void;
   pastePlainText: () => void;
-  removeParagraphBreaks: () => void;
   editor: ReturnType<typeof useCreateBlockNote>;
 }
 
@@ -431,9 +429,6 @@ export function Editor({
       },
       focus: () => editor.focus(),
       pastePlainText: () => void pastePlainText(editor),
-      removeParagraphBreaks: () => {
-        removeParagraphBreaks(editor);
-      },
     };
   }, [blankFirstLineFormat, editor, handleRef]);
 

@@ -22,4 +22,3 @@ declare global {
   }
 }
 
-declare module 'opencc-js';

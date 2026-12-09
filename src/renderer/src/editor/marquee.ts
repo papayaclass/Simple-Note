@@ -72,8 +72,7 @@ export function attachMarquee(
     // Don't hijack interactive chrome or fixed overlays.
     if (
       t.closest(
-        'button, a, input, select, .bn-side-menu, [contenteditable="false"], ' +
-          '.prefs-overlay, .prefs-panel, .word-count-popover'
+        'button, a, input, select, .bn-side-menu, [contenteditable="false"], .tweaks-panel'
       )
     )
       return;

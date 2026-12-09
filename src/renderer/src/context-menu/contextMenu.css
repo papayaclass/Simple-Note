@@ -1,0 +1,45 @@
+/* 編輯器的右鍵選單 */
+.context-menu {
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+  z-index: 90;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  font-size: 13px;
+  -webkit-app-region: no-drag;
+  /* Long menus near the bottom edge stay on-screen: cap the height and scroll
+     the overflow instead of spilling past the viewport. */
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+}
+
+.context-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: none;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 5px;
+  color: var(--fg);
+  font-size: inherit;
+  cursor: pointer;
+  font-family: inherit;
+}
+.context-menu-item:hover:not(:disabled) {
+  background: var(--input-bg);
+}
+.context-menu-item:disabled {
+  color: var(--fg-faint);
+  cursor: default;
+}
+
+.context-menu-divider {
+  height: 1px;
+  background: var(--panel-border);
+  margin: 4px 0;
+}

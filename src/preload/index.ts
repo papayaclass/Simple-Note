@@ -48,12 +48,6 @@ export interface SimpleNoteAPI {
   prefs: {
     get: () => Promise<Record<string, unknown>>;
     set: (key: string, value: unknown) => Promise<void>;
-    setAll: (prefs: Record<string, unknown>) => Promise<void>;
-  };
-  ai: {
-    run: (
-      userContent: string
-    ) => Promise<{ ok: true; content: string } | { ok: false; reason: string }>;
   };
   youtube: {
     preview: (
@@ -132,10 +126,6 @@ const api: SimpleNoteAPI = {
   prefs: {
     get: () => ipcRenderer.invoke('prefs:get'),
     set: (key, value) => ipcRenderer.invoke('prefs:set', key, value),
-    setAll: (prefs) => ipcRenderer.invoke('prefs:setAll', prefs),
-  },
-  ai: {
-    run: (userContent) => ipcRenderer.invoke('ai:run', userContent),
   },
   youtube: {
     preview: (videoId) => ipcRenderer.invoke('youtube:preview', videoId),
@@ -197,7 +187,6 @@ const api: SimpleNoteAPI = {
     // 'open' is handled in main (reads the file then pushes it as a tab via
     // 'file:openInTab'). 'new-tab' asks the renderer to add a blank tab.
     wrap('save');
-    wrap('preferences');
     wrap('new-tab');
 
     const cmdListener: Listener = (_e, cmd) => handler(String(cmd));

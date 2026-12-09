@@ -2,8 +2,8 @@
 .tweaks-panel {
   position: fixed;
   z-index: 10003;
-  width: 340px;
-  height: 460px;
+  width: 360px;
+  height: 520px;
   min-width: 260px;
   min-height: 200px;
   max-width: calc(100vw - 24px);
@@ -19,6 +19,7 @@
   font-size: 13px;
   color: var(--fg);
   -webkit-app-region: no-drag;
+  container-type: inline-size;
 }
 
 .tweaks-header {
@@ -73,44 +74,57 @@
   padding: 20px 20px 24px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
 }
 
 .tweaks-group-title {
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   font-size: 12px;
   font-weight: 600;
   color: var(--fg-muted);
 }
 
-/* 面板拉寬時滑桿自動排成多欄，縮窄時回到單欄。 */
+/* 每列「標題在左、滑桿在中、數值在右」。面板拉寬時自動排成多欄，縮窄時回到單欄。 */
 .tweaks-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
-  gap: 18px 24px;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 14px 32px;
 }
 
 .tweaks-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 6.5em minmax(60px, 1fr) 4.5em;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
 }
 
-.tweaks-field-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+.tweaks-label {
   font-size: 12px;
   color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tweaks-value {
+  font-size: 12px;
+  text-align: right;
   color: var(--fg);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* 面板縮得很窄時，標題與數值放第一行，滑桿換到第二行。 */
+@container (max-width: 280px) {
+  .tweaks-field {
+    grid-template-columns: 1fr auto;
+    gap: 8px 12px;
+  }
+  .tweaks-field input[type='range'] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 
 .tweaks-field input[type='range'] {

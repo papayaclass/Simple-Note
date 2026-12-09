@@ -19,6 +19,15 @@ interface SliderDef {
   unit: string;
 }
 
+const headingGroup = (level: 1 | 2 | 3, title: string): { title: string; sliders: SliderDef[] } => ({
+  title,
+  sliders: [
+    { key: `heading${level}Scale`, label: '大小', min: 1, max: 3, step: 0.05, unit: '×' },
+    { key: `heading${level}MarginTop`, label: '上邊距', min: 0, max: 80, step: 1, unit: 'px' },
+    { key: `heading${level}MarginBottom`, label: '下邊距', min: 0, max: 80, step: 1, unit: 'px' },
+  ],
+});
+
 const GROUPS: { title: string; sliders: SliderDef[] }[] = [
   {
     title: '版面',
@@ -29,14 +38,9 @@ const GROUPS: { title: string; sliders: SliderDef[] }[] = [
       { key: 'topPadding', label: '上方留白', min: 0, max: 200, step: 4, unit: 'px' },
     ],
   },
-  {
-    title: '標題大小',
-    sliders: [
-      { key: 'heading1Scale', label: '標題一', min: 1, max: 3, step: 0.05, unit: '×' },
-      { key: 'heading2Scale', label: '標題二', min: 1, max: 3, step: 0.05, unit: '×' },
-      { key: 'heading3Scale', label: '標題三', min: 1, max: 3, step: 0.05, unit: '×' },
-    ],
-  },
+  headingGroup(1, '標題一'),
+  headingGroup(2, '標題二'),
+  headingGroup(3, '標題三'),
 ];
 
 const MARGIN = 12;
@@ -119,12 +123,7 @@ export function TweaksPanel(): JSX.Element | null {
                 const value = prefs[s.key];
                 return (
                   <label key={s.key} className="tweaks-field">
-                    <span className="tweaks-field-row">
-                      <span>{s.label}</span>
-                      <span className="tweaks-value">
-                        {Number.isInteger(value) ? value : value.toFixed(2)} {s.unit}
-                      </span>
-                    </span>
+                    <span className="tweaks-label">{s.label}</span>
                     <input
                       type="range"
                       min={s.min}
@@ -133,6 +132,9 @@ export function TweaksPanel(): JSX.Element | null {
                       value={value}
                       onChange={(e) => update(s.key, Number(e.target.value))}
                     />
+                    <span className="tweaks-value">
+                      {Number.isInteger(value) ? value : value.toFixed(2)} {s.unit}
+                    </span>
                   </label>
                 );
               })}

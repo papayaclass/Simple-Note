@@ -1,18 +1,5 @@
 import Store from 'electron-store';
 
-export interface MenuCommandPref {
-  key: string;
-  visible: boolean;
-  label?: string;
-}
-
-export interface MenuDividerPref {
-  type: 'divider';
-  id: string;
-}
-
-export type MenuItemPref = MenuCommandPref | MenuDividerPref;
-
 export interface Preferences {
   pageWidth: number;
   lineHeight: number;
@@ -22,30 +9,14 @@ export interface Preferences {
   heading1Scale: number;
   heading2Scale: number;
   heading3Scale: number;
+  heading1MarginTop: number;
+  heading1MarginBottom: number;
+  heading2MarginTop: number;
+  heading2MarginBottom: number;
+  heading3MarginTop: number;
+  heading3MarginBottom: number;
   codeWrap: boolean;
-  openRouterApiKey: string;
-  openRouterModel: string;
-  aiGlobalInstruction: string;
-  menuCommands: MenuItemPref[];
 }
-
-// Default order + visibility for the right-click menu commands. Kept in sync
-// with src/renderer/src/context-menu/commands.ts (main and renderer use
-// separate tsconfigs, so the canonical registry can't be imported here).
-const DEFAULT_MENU_COMMANDS: MenuCommandPref[] = [
-  's2t',
-  'half2full',
-  'clearFormat',
-  'stripLinksAndCitations',
-  'mergeBreaks',
-  'removeParagraphBreaks',
-  'copyAsPrompt',
-  'wordCount',
-  'pinyin',
-  'boshiamy',
-  'googleSearch',
-  'translate',
-].map((key) => ({ key, visible: true }));
 
 const DEFAULTS: Preferences = {
   pageWidth: 720,
@@ -56,39 +27,30 @@ const DEFAULTS: Preferences = {
   heading1Scale: 2,
   heading2Scale: 1.5,
   heading3Scale: 1.2,
+  heading1MarginTop: 0,
+  heading1MarginBottom: 0,
+  heading2MarginTop: 0,
+  heading2MarginBottom: 0,
+  heading3MarginTop: 0,
+  heading3MarginBottom: 0,
   codeWrap: false,
-  openRouterApiKey: '',
-  openRouterModel: '',
-  aiGlobalInstruction: '',
-  menuCommands: DEFAULT_MENU_COMMANDS,
 };
 
 const store = new Store<Preferences>({ name: 'preferences', defaults: DEFAULTS });
 
+// 偏好設定面板、中英互譯與右鍵選單自訂已移除；清掉舊版存下的 API Key 等欄位。
+for (const key of ['openRouterApiKey', 'openRouterModel', 'aiGlobalInstruction', 'menuCommands']) {
+  if (store.has(key as keyof Preferences)) store.delete(key as keyof Preferences);
+}
+
 export function getPreferences(): Preferences {
-  return {
-    pageWidth: store.get('pageWidth', DEFAULTS.pageWidth),
-    lineHeight: store.get('lineHeight', DEFAULTS.lineHeight),
-    paragraphSpacing: store.get('paragraphSpacing', DEFAULTS.paragraphSpacing),
-    listMarkerGap: store.get('listMarkerGap', DEFAULTS.listMarkerGap),
-    topPadding: store.get('topPadding', DEFAULTS.topPadding),
-    heading1Scale: store.get('heading1Scale', DEFAULTS.heading1Scale),
-    heading2Scale: store.get('heading2Scale', DEFAULTS.heading2Scale),
-    heading3Scale: store.get('heading3Scale', DEFAULTS.heading3Scale),
-    codeWrap: store.get('codeWrap', DEFAULTS.codeWrap),
-    openRouterApiKey: store.get('openRouterApiKey', DEFAULTS.openRouterApiKey),
-    openRouterModel: store.get('openRouterModel', DEFAULTS.openRouterModel),
-    aiGlobalInstruction: store.get('aiGlobalInstruction', DEFAULTS.aiGlobalInstruction),
-    menuCommands: store.get('menuCommands', DEFAULTS.menuCommands),
-  };
+  const result = {} as Record<keyof Preferences, unknown>;
+  for (const key of Object.keys(DEFAULTS) as (keyof Preferences)[]) {
+    result[key] = store.get(key, DEFAULTS[key]);
+  }
+  return result as Preferences;
 }
 
 export function setPreference(key: string, value: unknown): void {
   store.set(key as keyof Preferences, value as never);
-}
-
-export function setAllPreferences(prefs: Record<string, unknown>): void {
-  for (const [k, v] of Object.entries(prefs)) {
-    store.set(k as keyof Preferences, v as never);
-  }
 }

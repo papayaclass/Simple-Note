@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { DEFAULT_MENU_COMMANDS, MenuItemPref } from './context-menu/commands';
 import { isSheetPath } from './sheet/sheetFormat';
 
 export type BlankFirstLineFormat = 'heading1' | 'heading2' | 'heading3' | 'paragraph';
@@ -50,11 +49,13 @@ export interface Preferences {
   heading1Scale: number;
   heading2Scale: number;
   heading3Scale: number;
+  heading1MarginTop: number;
+  heading1MarginBottom: number;
+  heading2MarginTop: number;
+  heading2MarginBottom: number;
+  heading3MarginTop: number;
+  heading3MarginBottom: number;
   codeWrap: boolean;
-  openRouterApiKey: string;
-  openRouterModel: string;
-  aiGlobalInstruction: string;
-  menuCommands: MenuItemPref[];
 }
 
 export const DEFAULT_PREFS: Preferences = {
@@ -66,11 +67,13 @@ export const DEFAULT_PREFS: Preferences = {
   heading1Scale: 2,
   heading2Scale: 1.5,
   heading3Scale: 1.2,
+  heading1MarginTop: 0,
+  heading1MarginBottom: 0,
+  heading2MarginTop: 0,
+  heading2MarginBottom: 0,
+  heading3MarginTop: 0,
+  heading3MarginBottom: 0,
   codeWrap: false,
-  openRouterApiKey: '',
-  openRouterModel: '',
-  aiGlobalInstruction: '',
-  menuCommands: DEFAULT_MENU_COMMANDS,
 };
 
 let tabCounter = 0;
@@ -158,9 +161,7 @@ interface AppState {
   panes: TabPane[];
   activePaneId: string;
   preferences: Preferences;
-  prefsPanelOpen: boolean;
   tweaksPanelOpen: boolean;
-  wordCountPopover: { count: number; chars: number; charsNoSpace: number; chinese: number } | null;
   statusHud: { id: number; message: string } | null;
 
   // Tab actions
@@ -181,9 +182,7 @@ interface AppState {
 
   // Global view/state
   setPreferences: (p: Partial<Preferences>) => void;
-  setPrefsPanelOpen: (open: boolean) => void;
   setTweaksPanelOpen: (open: boolean) => void;
-  setWordCountPopover: (v: AppState['wordCountPopover']) => void;
   showStatusHud: (message: string) => void;
   clearStatusHud: (id?: number) => void;
 
@@ -198,9 +197,7 @@ export const useStore = create<AppState>((set) => ({
   panes: [FIRST_PANE],
   activePaneId: FIRST_PANE.id,
   preferences: DEFAULT_PREFS,
-  prefsPanelOpen: false,
   tweaksPanelOpen: false,
-  wordCountPopover: null,
   statusHud: null,
 
   addTab: (opts, paneId) => {
@@ -395,9 +392,7 @@ export const useStore = create<AppState>((set) => ({
   setTabDirty: (id, dirty) =>
     set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, dirty } : t)) })),
   setPreferences: (p) => set((s) => ({ preferences: { ...s.preferences, ...p } })),
-  setPrefsPanelOpen: (open) => set({ prefsPanelOpen: open }),
   setTweaksPanelOpen: (open) => set({ tweaksPanelOpen: open }),
-  setWordCountPopover: (v) => set({ wordCountPopover: v }),
   showStatusHud: (message) => {
     statusHudCounter += 1;
     set({ statusHud: { id: statusHudCounter, message } });

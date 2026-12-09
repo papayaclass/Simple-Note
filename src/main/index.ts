@@ -4,9 +4,8 @@ import { dirname, extname, join } from 'node:path';
 import { access, readFile, rename, writeFile } from 'node:fs/promises';
 import Store from 'electron-store';
 import { buildMenu } from './menu.js';
-import { getPreferences, setPreference, setAllPreferences } from './preferences.js';
+import { getPreferences, setPreference } from './preferences.js';
 import { getYouTubePreview } from './youtube-preview.js';
-import { runAI } from './openrouter.js';
 import { readImageAsDataUrl } from './images.js';
 import { isTabGhostWindow, registerTabTransfers } from './tab-transfer.js';
 
@@ -523,13 +522,11 @@ app.whenReady().then(() => {
     onOpen: () => void openViaDialog(),
     onSave: () => sendToFocused('menu:save'),
     onPrint: () => printFocused(),
-    onPreferences: () => sendToFocused('menu:preferences'),
     onCommand: (cmd) => BrowserWindow.getFocusedWindow()?.webContents.send('menu:command', cmd),
   });
 
   ipcMain.handle('prefs:get', () => getPreferences());
   ipcMain.handle('prefs:set', (_e, key: string, value: unknown) => setPreference(key, value));
-  ipcMain.handle('prefs:setAll', (_e, prefs: Record<string, unknown>) => setAllPreferences(prefs));
 
   // The clipboard module is main-only since Electron 44 (and Promise-based).
   ipcMain.handle('clipboard:readText', () => clipboard.readText());
@@ -572,8 +569,6 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('youtube:preview', async (_e, videoId: string) => getYouTubePreview(videoId));
-
-  ipcMain.handle('ai:run', async (_e, userContent: string) => runAI(userContent));
 
   ipcMain.handle(
     'file:save',

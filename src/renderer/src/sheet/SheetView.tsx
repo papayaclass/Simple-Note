@@ -1104,7 +1104,6 @@ export const SheetView = memo(function SheetView({ tabId, active }: Props): JSX.
     lossyFeatures: () => lossySheetFeatures(dataRef.current),
     hasContent: () => Object.values(dataRef.current.cells).some((c) => !!c.v),
     pastePlainText: () => pasteFromClipboard(true),
-    removeParagraphBreaks: () => {},
     focusLastBlock: focusGrid,
     focus: focusGrid,
     openFind: () => {},
