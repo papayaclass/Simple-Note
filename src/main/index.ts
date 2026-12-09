@@ -32,14 +32,30 @@ const NOTE_FILTERS = [
   { name: 'Markdown', extensions: ['md'] },
 ];
 
+const NOTE_SAVE_AS_FILTERS = [
+  { name: 'Simple Note', extensions: ['snote'] },
+  { name: 'Markdown', extensions: ['md'] },
+  { name: 'PDF', extensions: ['pdf'] },
+];
+
 const SHEET_FILTERS = [
   { name: 'Simple Sheet', extensions: ['ssheet'] },
   { name: 'CSV', extensions: ['csv'] },
 ];
 
+const SHEET_SAVE_AS_FILTERS = [
+  { name: 'Simple Sheet', extensions: ['ssheet'] },
+  { name: 'CSV', extensions: ['csv'] },
+  { name: 'PDF', extensions: ['pdf'] },
+];
+
 // Save dialogs offer the formats matching the suggested file's kind.
 function filtersFor(name: string | undefined): typeof NOTE_FILTERS {
   return name && /\.(ssheet|csv)$/i.test(name) ? SHEET_FILTERS : NOTE_FILTERS;
+}
+
+function saveAsFiltersFor(name: string | undefined): typeof NOTE_FILTERS {
+  return name && /\.(ssheet|csv)$/i.test(name) ? SHEET_SAVE_AS_FILTERS : NOTE_SAVE_AS_FILTERS;
 }
 
 // Write a file, reporting a failure (read-only folder, missing volume, full
@@ -649,21 +665,80 @@ app.whenReady().then(() => {
   // "另存新檔": export a copy of the note to an arbitrary location, defaulting to
   // the Downloads folder. Unlike file:save this never rebinds the tab (the
   // renderer keeps its own path), so the window's represented file is untouched.
+  // When the user picks PDF, return `{ ok: true, path, format: 'pdf' }` so the
+  // renderer can make sure the target tab is visible before calling file:writePdf.
   ipcMain.handle('file:saveAs', async (e, contents: NoteContents, suggestedName?: string) => {
     const win = BrowserWindow.fromWebContents(e.sender);
     const name = suggestedName ?? '未命名筆記.snote';
     const saveOptions = {
       defaultPath: join(app.getPath('downloads'), name),
-      filters: filtersFor(name),
+      filters: saveAsFiltersFor(name),
     };
     const r = win
       ? await dialog.showSaveDialog(win, saveOptions)
       : await dialog.showSaveDialog(saveOptions);
     if (r.canceled || !r.filePath) return { ok: false };
+    if (extname(r.filePath).toLowerCase() === '.pdf') {
+      return { ok: true, path: r.filePath, format: 'pdf' as const };
+    }
     if (!(await writeFileReporting(r.filePath, contentForPath(r.filePath, contents)))) {
       return { ok: false };
     }
     return { ok: true, path: r.filePath };
+  });
+
+  // "匯出文件": let the user pick a destination and format (Markdown or PDF).
+  // Writing happens afterwards via file:writeText or file:writePdf so the
+  // renderer can confirm lossy Markdown formatting or activate a background tab
+  // before printing to PDF.
+  ipcMain.handle(
+    'file:chooseExportPath',
+    async (e, suggestedName?: string, defaultFormat: 'md' | 'pdf' = 'md') => {
+      const win = BrowserWindow.fromWebContents(e.sender);
+      const name = suggestedName ?? (defaultFormat === 'pdf' ? '未命名筆記.pdf' : '未命名筆記.md');
+      const filters =
+        defaultFormat === 'pdf'
+          ? [
+              { name: 'PDF', extensions: ['pdf'] },
+              { name: 'Markdown', extensions: ['md'] },
+            ]
+          : [
+              { name: 'Markdown', extensions: ['md'] },
+              { name: 'PDF', extensions: ['pdf'] },
+            ];
+      const saveOptions = {
+        defaultPath: join(app.getPath('downloads'), name),
+        filters,
+      };
+      const r = win
+        ? await dialog.showSaveDialog(win, saveOptions)
+        : await dialog.showSaveDialog(saveOptions);
+      if (r.canceled || !r.filePath) return { ok: false };
+      const format = extname(r.filePath).toLowerCase() === '.pdf' ? ('pdf' as const) : ('md' as const);
+      return { ok: true, path: r.filePath, format };
+    }
+  );
+
+  ipcMain.handle('file:writeText', async (_e, path: string, content: string) => {
+    if (!(await writeFileReporting(path, content))) return { ok: false };
+    return { ok: true, path };
+  });
+
+  ipcMain.handle('file:writePdf', async (e, path: string) => {
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!win || win.isDestroyed()) return { ok: false };
+    try {
+      const pdf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true });
+      if (!(await writeFileReporting(path, pdf))) return { ok: false };
+      return { ok: true, path };
+    } catch (err) {
+      console.error('[export pdf] failed:', path, err);
+      dialog.showErrorBox(
+        '無法匯出 PDF',
+        `「${path}」產生失敗：${err instanceof Error ? err.message : String(err)}`
+      );
+      return { ok: false };
+    }
   });
 
   // "匯出成 MD 文件" / "匯出成 CSV 文件": write the plain copy of a `.snote` /

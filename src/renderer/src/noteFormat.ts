@@ -33,6 +33,10 @@ export function withMarkdownExt(name: string): string {
   return `${name.replace(/\.(md|txt|snote)$/i, '')}.md`;
 }
 
+export function withPdfExt(name: string): string {
+  return `${name.replace(/\.(md|txt|snote)$/i, '')}.pdf`;
+}
+
 export function serializeSnote(data: SnoteFile): string {
   return JSON.stringify(data, null, 2);
 }

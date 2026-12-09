@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useStore, Tab, fileNameFromPath } from '../store';
 import { getDocumentView } from '../DocumentView';
 import { createNewTab, closeTabWithChecks, moveTabToNewWindow } from '../fileActions';
-import { isSnotePath, withMarkdownExt, withSnoteExt } from '../noteFormat';
+import { isSnotePath, withMarkdownExt, withPdfExt, withSnoteExt } from '../noteFormat';
 import { isSsheetPath, withCsvExt, withSsheetExt } from '../sheet/sheetFormat';
 import { PopMenu, PopMenuState } from '../ui/PopMenu';
 import './tabs.css';
@@ -83,27 +83,74 @@ export function TabBar({
     };
   }, []);
 
+  // Render a specific tab to PDF. Chromium's printToPDF only prints the active
+  // pane's visible document, so temporarily activate a background tab and
+  // restore the previous selection afterwards.
+  const writeTabAsPdf = useCallback(async (tab: Tab, path: string) => {
+    const s = useStore.getState();
+    const targetPane = s.panes.find((p) => p.tabIds.includes(tab.id));
+    const prevActiveTabId = s.activeTabId;
+    const prevTargetPaneActiveTabId = targetPane?.activeTabId;
+    const switched = s.activeTabId !== tab.id || s.activePaneId !== targetPane?.id;
+    if (switched) {
+      s.setActiveTab(tab.id);
+      await new Promise<void>((resolve) =>
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()))
+      );
+    }
+    try {
+      await window.api.file.writePdf(path);
+    } finally {
+      if (switched) {
+        const cur = useStore.getState();
+        if (prevTargetPaneActiveTabId && prevTargetPaneActiveTabId !== tab.id) {
+          cur.setActiveTab(prevTargetPaneActiveTabId);
+        }
+        if (prevActiveTabId && cur.tabs.some((t) => t.id === prevActiveTabId)) {
+          cur.setActiveTab(prevActiveTabId);
+        }
+      }
+    }
+  }, []);
+
   // "另存新檔": export a copy (defaults to the Downloads folder, in the app's own
-  // format). The tab keeps pointing at its original file.
+  // format, Markdown/CSV, or PDF). The tab keeps pointing at its original file.
   const saveAsCopy = useCallback(
     async (tab: Tab) => {
-      await window.api.file.saveAs(await contentsOf(tab), nativeFileName(tab));
+      const r = await window.api.file.saveAs(await contentsOf(tab), nativeFileName(tab));
+      if (r.ok && r.format === 'pdf' && r.path) {
+        await writeTabAsPdf(tab, r.path);
+      }
     },
-    [contentsOf]
+    [contentsOf, writeTabAsPdf]
   );
 
-  // "匯出成 MD 文件": a Markdown copy in the Downloads folder. Warns first when
-  // the note uses formatting Markdown can't carry.
-  const exportMarkdown = useCallback(async (tab: Tab) => {
-    const view = getDocumentView(tab.id);
-    if (!view) return;
-    const features = view.lossyFeatures();
-    if (features.length > 0) {
-      const ok = await window.api.file.confirmLossy('export', tab.fileName, features);
-      if (!ok) return;
-    }
-    await window.api.file.exportMarkdown(await view.buildMarkdown(), withMarkdownExt(tab.fileName));
-  }, []);
+  // "匯出文件": export a note as Markdown or PDF (defaults to Downloads).
+  // Markdown files default to PDF so the user can export right away, while
+  // still allowing Markdown in the format picker. Warns before writing Markdown
+  // when the note uses formatting Markdown can't carry.
+  const exportDocument = useCallback(
+    async (tab: Tab) => {
+      const view = getDocumentView(tab.id);
+      if (!view) return;
+      const alreadyMarkdown = !!tab.filePath && !isSnotePath(tab.filePath);
+      const defaultFormat = alreadyMarkdown ? 'pdf' : 'md';
+      const suggestedName = alreadyMarkdown ? withPdfExt(tab.fileName) : withMarkdownExt(tab.fileName);
+      const picked = await window.api.file.chooseExportPath(suggestedName, defaultFormat);
+      if (!picked.ok || !picked.path) return;
+      if (picked.format === 'pdf') {
+        await writeTabAsPdf(tab, picked.path);
+        return;
+      }
+      const features = view.lossyFeatures();
+      if (features.length > 0) {
+        const ok = await window.api.file.confirmLossy('export', tab.fileName, features);
+        if (!ok) return;
+      }
+      await window.api.file.writeText(picked.path, await view.buildMarkdown());
+    },
+    [writeTabAsPdf]
+  );
 
   // "匯出成 CSV 文件": values only (formula results, no colours/styles).
   const exportCsv = useCallback(async (tab: Tab) => {
@@ -163,14 +210,13 @@ export function TabBar({
                 onClick: () => void exportCsv(tab),
               }
             : {
-                label: '匯出成 MD 文件…',
-                disabled: !!tab.filePath && !isSnotePath(tab.filePath),
-                onClick: () => void exportMarkdown(tab),
+                label: '匯出文件…',
+                onClick: () => void exportDocument(tab),
               },
         ],
       });
     },
-    [duplicateTab, saveAsCopy, exportMarkdown, exportCsv]
+    [duplicateTab, saveAsCopy, exportDocument, exportCsv]
   );
 
   const handleTabPointerDown = useCallback(

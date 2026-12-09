@@ -75,7 +75,13 @@ export interface SimpleNoteAPI {
     saveAs: (
       contents: NoteContents,
       suggestedName?: string
-    ) => Promise<{ ok: boolean; path?: string }>;
+    ) => Promise<{ ok: boolean; path?: string; format?: 'pdf' }>;
+    chooseExportPath: (
+      suggestedName?: string,
+      defaultFormat?: 'md' | 'pdf'
+    ) => Promise<{ ok: boolean; path?: string; format?: 'md' | 'pdf' }>;
+    writeText: (path: string, content: string) => Promise<{ ok: boolean; path?: string }>;
+    writePdf: (path: string) => Promise<{ ok: boolean; path?: string }>;
     exportMarkdown: (
       markdown: string,
       suggestedName?: string
@@ -134,6 +140,10 @@ const api: SimpleNoteAPI = {
     save: (contents, options) => ipcRenderer.invoke('file:save', contents, options),
     saveAs: (contents, suggestedName) =>
       ipcRenderer.invoke('file:saveAs', contents, suggestedName),
+    chooseExportPath: (suggestedName, defaultFormat) =>
+      ipcRenderer.invoke('file:chooseExportPath', suggestedName, defaultFormat),
+    writeText: (path, content) => ipcRenderer.invoke('file:writeText', path, content),
+    writePdf: (path) => ipcRenderer.invoke('file:writePdf', path),
     exportMarkdown: (markdown, suggestedName) =>
       ipcRenderer.invoke('file:exportMarkdown', markdown, suggestedName),
     convertToSnote: (path, snote) => ipcRenderer.invoke('file:convertToSnote', path, snote),
