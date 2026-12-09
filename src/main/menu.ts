@@ -42,7 +42,11 @@ export function buildMenu(h: MenuHandlers): void {
         { label: '開啟…', accelerator: 'CmdOrCtrl+O', click: () => h.onOpen() },
         { type: 'separator' },
         { label: '儲存', accelerator: 'CmdOrCtrl+S', click: () => h.onSave() },
-        { label: '列印', accelerator: 'CmdOrCtrl+P', click: () => h.onPrint() },
+        {
+          label: process.platform === 'darwin' ? '列印預覽⋯' : '列印',
+          accelerator: 'CmdOrCtrl+P',
+          click: () => h.onPrint(),
+        },
         { type: 'separator' },
         {
           label: '關閉',

@@ -1,7 +1,8 @@
 import { app, BrowserWindow, clipboard, ipcMain, dialog, nativeTheme, shell, screen } from 'electron';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { dirname, extname, join } from 'node:path';
-import { access, readFile, rename, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import Store from 'electron-store';
 import { buildMenu } from './menu.js';
 import { getPreferences, setPreference } from './preferences.js';
@@ -411,14 +412,42 @@ function sendToFocused(channel: string): void {
   BrowserWindow.getFocusedWindow()?.webContents.send(channel);
 }
 
-// Print the focused window from the main process. The renderer's window.print()
-// pops the macOS print panel but doesn't reliably dispatch the job to the
-// printer (Electron disables Chromium's print-preview pipeline) and reports no
-// failure. webContents.print() is the supported path and tells us why a job
-// failed via its callback.
+const openFile = promisify(execFile);
+const preparingPrintPreview = new WeakSet<BrowserWindow>();
+
+async function openPrintPreview(win: BrowserWindow): Promise<void> {
+  if (preparingPrintPreview.has(win)) return;
+  preparingPrintPreview.add(win);
+  let directory: string | undefined;
+
+  try {
+    // Chromium's macOS print panel does not receive the page count. Paginate
+    // first so Preview can show the actual pages and print a selected range.
+    const pdf = await win.webContents.printToPDF({ pageSize: 'A4', printBackground: true });
+    directory = await mkdtemp(join(app.getPath('temp'), 'simple-note-print-'));
+    const path = join(directory, 'Simple Note 列印預覽.pdf');
+    await writeFile(path, pdf);
+    await openFile('/usr/bin/open', ['-b', 'com.apple.Preview', path]);
+  } catch (err) {
+    if (directory) {
+      await rm(directory, { recursive: true, force: true }).catch((cleanupError) => {
+        console.error('[print preview] cleanup failed:', cleanupError);
+      });
+    }
+    console.error('[print preview] failed:', err);
+    dialog.showErrorBox('無法開啟列印預覽', String(err instanceof Error ? err.message : err));
+  } finally {
+    preparingPrintPreview.delete(win);
+  }
+}
+
 function printFocused(): void {
   const win = BrowserWindow.getFocusedWindow();
   if (!win) return;
+  if (process.platform === 'darwin') {
+    void openPrintPreview(win);
+    return;
+  }
   try {
     win.webContents.print({ printBackground: true }, (success, failureReason) => {
       // "Print job canceled" just means the user dismissed the dialog.
