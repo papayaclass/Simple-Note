@@ -47,7 +47,7 @@ main 端在 `app.whenReady` 內註冊 handler，命名採 `namespace:action`（�
 - `.md` / `.txt`：純 Markdown，內容由 `editor.blocksToMarkdownLossy` 產生。
 - Markdown 開頭的 YAML front matter（第一行 `---`、第二行是 `key:`）由 `splitFrontMatter` 在載入時切出來存在 `DocumentView` 的 `frontMatterRef`，不進編輯器，`buildMarkdown` 時原文接回最前面。原因是 BlockNote 會把 `---` 解析成分隔線與 setext 標題，存回去變成 `***` 與一長串 `-`，弄壞 Claude Code Skill 的 `SKILL.md` 這類靠 front matter 運作的檔案。因此 front matter 在 App 內看不到也改不了。
 
-Renderer 每次存檔都同時算出兩種內容（`{ markdown, snote }`）交給 main，**由目標檔案的副檔名決定寫入哪一份**（`contentForPath`，`.md`/`.txt`/`.csv` 走純文字那份，其餘走 snote）。`file:save`、`file:saveAs` 都是這個約定，寫入失敗時由 main 的 `writeFileReporting` 跳出錯誤對話框並回傳 `ok: false`；存檔對話框依建議檔名的副檔名決定篩選器（`file:save` 筆記 `.snote`/`.md`、試算表 `.ssheet`/`.csv`；`file:saveAs` 另支援 `.pdf`），筆記新檔／另存預設 `.snote`，對話框預設位置是下載資料夾，未命名筆記以第一個標題當建議檔名。選擇 `.pdf` 時由 renderer 確保目標分頁可見後呼叫 `file:writePdf` 透過 `printToPDF` 輸出並還原原作用中分頁。
+Renderer 每次存檔都同時算出兩種內容（`{ markdown, snote }`）交給 main，**由目標檔案的副檔名決定寫入哪一份**（`contentForPath`，`.md`/`.txt`/`.csv` 走純文字那份，其餘走 snote）。`file:save`、`file:saveAs` 都是這個約定，寫入失敗時由 main 的 `writeFileReporting` 跳出錯誤對話框並回傳 `ok: false`；存檔對話框依建議檔名的副檔名決定篩選器（`file:save` 筆記 `.snote`/`.md`、試算表 `.ssheet`/`.csv`；`file:saveAs` 另支援 `.pdf`），筆記新檔／另存預設 `.snote`，對話框預設位置是下載資料夾，未命名筆記以第一個標題當建議檔名。選擇 `.pdf` 時由 renderer 確保目標分頁可見後呼叫 `file:writePdf` 透過 `renderWindowToPdf`（`printToPDF` 前暫時將視窗 `backgroundColor` 設為 `#ffffff` 再還原，避免深色模式下 `@page` 邊界變黑）輸出並還原原作用中分頁。
 
 `lossyFeatures()`（noteFormat.ts）掃描 block tree 找出 Markdown 存不下的東西（紅字、底線、文字顏色／底色、折疊清單、圖片）。用在兩處：
 

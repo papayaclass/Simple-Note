@@ -1,3 +1,9 @@
+**2026-12-09：修正深色模式下匯出 PDF 邊界變黑問題、本機安裝**
+
+- 修正：`printToPDF` 在深色模式下會以 `BrowserWindow` 的 `#1a1a1a` 背景填滿 `@page` 邊界區域。改由共用 `renderWindowToPdf` 在產生 PDF 前暫時將視窗 `backgroundColor` 切換為 `#ffffff` 並於完成後還原，同時在 `@media print` 的 `@page` 補上 `background: #ffffff`，涵蓋另存／匯出 PDF 與列印預覽。
+- 驗證：兩組 TypeScript 型別檢查與 production build 通過；於 macOS 深色模式下透過 CDP 實際呼叫 `file:writePdf` 並以 `sips` 轉 PNG、`magick` 抽樣四角與左右邊界像素，確認皆為純白 `srgba(255,255,255,1)`。
+- 使用 Developer ID 簽署 arm64 本機版本，含 hardened runtime 與時間戳記。已安裝至「應用程式」，安裝版深度嚴格簽章檢查通過，並確認 App 正在執行。本機安裝略過公證與 DMG。CDHash：59a7ee3f132f6cf7838a627194ae35b40fe02033。程式提交：9b180cc。
+
 **2026-12-09：另存新檔支援 PDF、分頁匯出更名為「匯出文件」（支援 MD 與 PDF）、本機安裝**
 
 - 另存新檔對話框新增 PDF 格式選項（筆記提供 Simple Note／Markdown／PDF，試算表提供 Simple Sheet／CSV／PDF）。分頁右鍵選單的「匯出成 MD 文件…」更名為「匯出文件…」，所有筆記分頁皆可使用並於存檔對話框選擇 Markdown 或 PDF（`.md` 分頁預設 PDF）；匯出背景分頁為 PDF 時會暫時切換至該分頁再還原，且列印樣式隱藏微調面板。
