@@ -1,3 +1,9 @@
+**2026-12-09：另存新檔支援 PDF、分頁匯出更名為「匯出文件」（支援 MD 與 PDF）、本機安裝**
+
+- 另存新檔對話框新增 PDF 格式選項（筆記提供 Simple Note／Markdown／PDF，試算表提供 Simple Sheet／CSV／PDF）。分頁右鍵選單的「匯出成 MD 文件…」更名為「匯出文件…」，所有筆記分頁皆可使用並於存檔對話框選擇 Markdown 或 PDF（`.md` 分頁預設 PDF）；匯出背景分頁為 PDF 時會暫時切換至該分頁再還原，且列印樣式隱藏微調面板。
+- 驗證：兩組 TypeScript 型別檢查與 production build 通過；以獨立 user-data-dir 透過 CDP 驗證 `.md` 分頁右鍵選單顯示未停用的「匯出文件…」，並實測 `file:writePdf` 與 `file:writeText` 成功產出有效 PDF（`%PDF-1.4`）與 Markdown 檔。未以人工點擊原生 Save Dialog 切換 Format 下拉選單。
+- 使用 Developer ID 簽署 arm64 本機版本，含 hardened runtime 與時間戳記。已安裝至「應用程式」，安裝版深度嚴格簽章檢查通過，並確認 App 正在執行。本機安裝略過公證與 DMG。CDHash：07523d366ac61a2f6edc2bf1c64464ad5b966b88。程式提交：1cd5379。
+
 **2026-12-09：修正 macOS 列印頁數、本機安裝**
 
 - Simple Note 的 Cmd+P 改為先產生 A4 PDF，再交由 macOS 預覽程式顯示實際總頁數。可在預覽程式使用 Cmd+P 選擇頁面範圍並列印。

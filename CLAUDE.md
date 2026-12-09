@@ -47,12 +47,12 @@ main 端在 `app.whenReady` 內註冊 handler，命名採 `namespace:action`（�
 - `.md` / `.txt`：純 Markdown，內容由 `editor.blocksToMarkdownLossy` 產生。
 - Markdown 開頭的 YAML front matter（第一行 `---`、第二行是 `key:`）由 `splitFrontMatter` 在載入時切出來存在 `DocumentView` 的 `frontMatterRef`，不進編輯器，`buildMarkdown` 時原文接回最前面。原因是 BlockNote 會把 `---` 解析成分隔線與 setext 標題，存回去變成 `***` 與一長串 `-`，弄壞 Claude Code Skill 的 `SKILL.md` 這類靠 front matter 運作的檔案。因此 front matter 在 App 內看不到也改不了。
 
-Renderer 每次存檔都同時算出兩種內容（`{ markdown, snote }`）交給 main，**由目標檔案的副檔名決定寫入哪一份**（`contentForPath`，`.md`/`.txt`/`.csv` 走純文字那份，其餘走 snote）。`file:save`、`file:saveAs` 都是這個約定，寫入失敗時由 main 的 `writeFileReporting` 跳出錯誤對話框並回傳 `ok: false`；存檔對話框依建議檔名的副檔名決定篩選器（筆記 `.snote`/`.md`，試算表 `.ssheet`/`.csv`），筆記新檔／另存預設 `.snote`，對話框預設位置是下載資料夾，未命名筆記以第一個標題當建議檔名。
+Renderer 每次存檔都同時算出兩種內容（`{ markdown, snote }`）交給 main，**由目標檔案的副檔名決定寫入哪一份**（`contentForPath`，`.md`/`.txt`/`.csv` 走純文字那份，其餘走 snote）。`file:save`、`file:saveAs` 都是這個約定，寫入失敗時由 main 的 `writeFileReporting` 跳出錯誤對話框並回傳 `ok: false`；存檔對話框依建議檔名的副檔名決定篩選器（`file:save` 筆記 `.snote`/`.md`、試算表 `.ssheet`/`.csv`；`file:saveAs` 另支援 `.pdf`），筆記新檔／另存預設 `.snote`，對話框預設位置是下載資料夾，未命名筆記以第一個標題當建議檔名。選擇 `.pdf` 時由 renderer 確保目標分頁可見後呼叫 `file:writePdf` 透過 `printToPDF` 輸出並還原原作用中分頁。
 
 `lossyFeatures()`（noteFormat.ts）掃描 block tree 找出 Markdown 存不下的東西（紅字、底線、文字顏色／底色、折疊清單、圖片）。用在兩處：
 
 - 關閉含特殊格式的 `.md` 分頁時（`closeTabWithChecks` / 視窗關閉前的 `window.__simpleNote_beforeClose`）詢問是否轉存成 `.snote`；答「轉存」會寫出同名 `.snote`（已有同名檔案時改用「名稱 2.snote」，不覆蓋）並把原 `.md` 移到垃圾桶（`file:convertToSnote`），答「維持 Markdown」則特殊格式就此遺失。
-- 分頁右鍵的「匯出成 MD 文件…」（未儲存筆記與 `.snote` 分頁皆可用）匯出前提醒，預設存到下載資料夾（`file:exportMarkdown`）。
+- 分頁右鍵的「匯出文件…」（所有筆記分頁皆可用，支援 `.md` 與 `.pdf`，`.md` 分頁預設選 PDF）透過 `file:chooseExportPath` 選路徑，選 `.md` 時於匯出前提醒並呼叫 `file:writeText`，選 `.pdf` 時走 `file:writePdf`，預設存到下載資料夾。試算表分頁維持「匯出成 CSV 文件…」（`file:exportMarkdown`）。
 
 `file:save` 會記住分頁的檔案路徑，後續按 Cmd+S 不再跳對話框。Renderer 端透過 `window.__simpleNote_isDirty()` / `window.__simpleNote_save()` / `window.__simpleNote_beforeClose()` 三個全域函式，讓 main 在視窗關閉前可依序做格式轉存詢問與未存檔詢問（會檢查 / 儲存所有未存的分頁）。
 
