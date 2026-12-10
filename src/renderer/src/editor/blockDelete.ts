@@ -1,3 +1,5 @@
+import { TextSelection } from 'prosemirror-state';
+
 // Deletes whole blocks when the selection cleanly covers them — the behaviour
 // expected after a marquee block-selection (and matching Notion). Returns true
 // if it handled the key (so the default char/merge behaviour is suppressed),
@@ -20,7 +22,7 @@ type AnyEditor = {
 };
 
 type ForwardDeleteEditor = {
-  _tiptapEditor: { state: any };
+  _tiptapEditor: { state: any; view: { dispatch: (tr: any) => void } };
   getTextCursorPosition: () => { block: any; nextBlock?: any };
   getParentBlock: (block: any) => any | undefined;
   getNextBlock: (block: any) => any | undefined;
@@ -63,6 +65,77 @@ export function deleteForwardEmptyBlock(editor: ForwardDeleteEditor): boolean {
   if (!nextBlock) return false;
   editor.removeBlocks([block]);
   editor.setTextCursorPosition(nextBlock, 'start');
+  return true;
+}
+
+// Pulls the first nested child block's inline content up into the current block
+// when Delete is pressed at the end of a parent block that has children.
+//
+// BlockNote 0.40's built-in Delete handler explicitly skips merging whenever the
+// current block has a child `blockGroup` (`!(childContainer !== undefined)`),
+// leaving pressing Delete at the end of a parent list item (or expanded toggle)
+// with no effect. This handles that case in a single transaction:
+//   - Removes the first child (lifting any grandchildren up to take its place,
+//     or removing the child `blockGroup` if it was the only child).
+//   - Appends the first child's inline content to the end of the parent block
+//     and keeps the caret at the join point.
+export function deleteForwardIntoFirstChild(editor: ForwardDeleteEditor): boolean {
+  const { state, view } = editor._tiptapEditor;
+  const { selection } = state;
+  if (!selection.empty) return false;
+
+  const { $from } = selection;
+  const parentContent = $from.parent;
+  if (parentContent.type.spec.content !== 'inline*') return false;
+  if ($from.parentOffset !== parentContent.content.size) return false;
+  if (parentContent.type.name === 'toggle' && parentContent.attrs.open === false) return false;
+
+  const containerDepth = $from.depth - 1;
+  if (containerDepth < 1) return false;
+  const parentBlock = $from.node(containerDepth);
+  if (parentBlock.type.name !== 'blockContainer') return false;
+  if (parentBlock.childCount < 2) return false;
+
+  const childGroup = parentBlock.child(1);
+  if (childGroup.type.name !== 'blockGroup' || childGroup.childCount === 0) return false;
+
+  const firstChild = childGroup.child(0);
+  if (firstChild.type.name !== 'blockContainer' || firstChild.childCount === 0) return false;
+
+  const childContent = firstChild.child(0);
+  if (childContent.type.spec.content !== 'inline*') return false;
+  if (
+    childContent.content.size > 0 &&
+    !parentContent.type.validContent(parentContent.content.append(childContent.content))
+  ) {
+    return false;
+  }
+
+  const parentContentEnd = $from.end($from.depth);
+  const childGroupPos = $from.start(containerDepth) + parentContent.nodeSize;
+  const firstChildPos = childGroupPos + 1;
+  const firstChildEnd = firstChildPos + firstChild.nodeSize;
+  const grandChildGroup =
+    firstChild.childCount >= 2 && firstChild.child(1).type.name === 'blockGroup'
+      ? firstChild.child(1)
+      : null;
+
+  const tr = state.tr;
+  // Mutate the childGroup first (after parentContentEnd) so parentContentEnd stays valid.
+  if (grandChildGroup) {
+    tr.replaceWith(firstChildPos, firstChildEnd, grandChildGroup.content);
+  } else if (childGroup.childCount > 1) {
+    tr.delete(firstChildPos, firstChildEnd);
+  } else {
+    tr.delete(childGroupPos, childGroupPos + childGroup.nodeSize);
+  }
+
+  if (childContent.content.size > 0) {
+    tr.insert(parentContentEnd, childContent.content);
+  }
+  tr.setSelection(TextSelection.create(tr.doc, parentContentEnd));
+  tr.scrollIntoView();
+  view.dispatch(tr);
   return true;
 }
 

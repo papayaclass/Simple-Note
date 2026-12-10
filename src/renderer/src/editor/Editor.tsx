@@ -12,7 +12,11 @@ import { createCodeWrapPlugin } from './codeWrap';
 import { createCodeBlockSelectPlugin } from './codeBlockSelect';
 import { createFindPlugin } from '../find/findPlugin';
 import { createSelectionClampPlugin } from './selectionClamp';
-import { deleteSelectedBlocks, deleteForwardEmptyBlock } from './blockDelete';
+import {
+  deleteSelectedBlocks,
+  deleteForwardEmptyBlock,
+  deleteForwardIntoFirstChild,
+} from './blockDelete';
 import { createToggleKeyboardExtension, htmlToToggleBlocks, toggleBlocksToHTML } from './toggle';
 import { NOTION_MIME, hasDetails, htmlToNotion, notionToHTML } from './toggleClipboard';
 import { SimpleNoteSideMenuController } from './sideMenu';
@@ -286,7 +290,9 @@ export function Editor({
         // behave as usual.
         Backspace: ({ editor }) => deleteSelectedBlocks(editor as never),
         Delete: ({ editor }) =>
-          deleteSelectedBlocks(editor as never) || deleteForwardEmptyBlock(editor as never),
+          deleteSelectedBlocks(editor as never) ||
+          deleteForwardEmptyBlock(editor as never) ||
+          deleteForwardIntoFirstChild(editor as never),
       },
     }),
     createBlockNoteExtension({
