@@ -77,6 +77,10 @@ function sideMenuTop(blockEl: HTMLElement, handleSize: number): number {
   if (contentEl?.dataset.contentType === 'codeBlock') {
     return contentEl.getBoundingClientRect().top;
   }
+  if (contentEl?.dataset.contentType === 'table') {
+    const row = contentEl.querySelector('tr')?.getBoundingClientRect();
+    if (row) return row.top + (row.height - handleSize) / 2;
+  }
   return firstLineCenterY(blockEl) - handleSize / 2;
 }
 
