@@ -660,6 +660,10 @@ body.sn-image-dragging * {
   color: inherit;
 }
 
+.bn-side-menu[data-block-type='table'] .sn-drag-handle-icon::before {
+  top: 2px;
+}
+
 .sn-drag-handle-icon::before {
   content: '';
   position: absolute;
