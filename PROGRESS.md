@@ -1,3 +1,9 @@
+**2026-12-14：簡易表格左側把手對齊、本機安裝**
+
+- 依第一列實際高度置中表格區塊把手，並將按鈕內六個圓點上移 1 px。程式提交 `8d0f41f`、`1eeef2d`。
+- 兩組 TypeScript 型別檢查與正式建置通過。以獨立 Electron 隱藏視窗量測空白與多行第一列（35、59 px），兩個把手中心高度差皆為 0 px，並檢視截圖。未測試實際拖曳。
+- arm64 本機版已使用 Developer ID 簽章，含 hardened runtime 與時間戳記，略過公證與 DMG。已安裝並開啟，深度嚴格簽章驗證通過，建置版與安裝版 CDHash 均為 `f31817c8d66449cad5e2f6d7f28b2deb0ea1e3c9`。
+
 **2026-12-09：修正深色模式下匯出 PDF 邊界變黑問題、本機安裝**
 
 - 修正：`printToPDF` 在深色模式下會以 `BrowserWindow` 的 `#1a1a1a` 背景填滿 `@page` 邊界區域。改由共用 `renderWindowToPdf` 在產生 PDF 前暫時將視窗 `backgroundColor` 切換為 `#ffffff` 並於完成後還原，同時在 `@media print` 的 `@page` 補上 `background: #ffffff`，涵蓋另存／匯出 PDF 與列印預覽。
