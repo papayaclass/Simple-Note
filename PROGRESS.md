@@ -1,3 +1,9 @@
+**2026-12-15：修復複製含強制換行段落時多出反斜線、本機安裝**
+
+- 修復 BlockNote 複製含 `<br>`（`Shift+Enter`）段落時，`remark-stringify` 在 `text/plain` 行尾加上 `\` 的問題：於 `Editor.tsx` 的 `copy`／`cut` 事件中清除非程式碼區塊的強制換行反斜線，保留程式碼區塊與段落末尾原本的 `\`。程式提交 `accca40`。
+- 兩組 TypeScript 型別檢查與正式建置通過。以獨立 `user-data-dir` 透過 CDP 輸入「第一段」+ `Shift+Enter` +「第二段」並觸發 `copy` 事件，驗證 `text/plain` 為 `"第一段\n第二段\n"`（不再含 `\`）。
+- arm64 本機版已使用 Developer ID 簽章，含 hardened runtime 與時間戳記，略過公證與 DMG。已覆蓋安裝至「應用程式」並重新啟動，深度嚴格簽章驗證通過，CDHash 為 `8b11a7be96e1c2a6d819e5fdb8257addf9075416`。
+
 **2026-12-14：簡易表格左側把手對齊、本機安裝**
 
 - 依第一列實際高度置中表格區塊把手，並將按鈕內六個圓點上移 1 px。程式提交 `8d0f41f`、`1eeef2d`。
