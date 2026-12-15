@@ -596,7 +596,17 @@ export function Editor({
     const onCopy = (e: ClipboardEvent): void => {
       const html = pendingCopyHTML;
       pendingCopyHTML = null;
-      if (!html || !e.clipboardData?.getData('blocknote/html')) return;
+      if (!e.clipboardData?.getData('blocknote/html')) return;
+      // BlockNote serializes <br> (Shift+Enter) in text/plain as Markdown hard
+      // breaks (`\\\n`), which leaves trailing backslashes when pasted into
+      // plain-text inputs. Strip them outside fenced code blocks.
+      const extHtml = e.clipboardData.getData('text/html');
+      if (/<br\b/i.test(extHtml)) {
+        const plain = e.clipboardData.getData('text/plain');
+        const cleaned = stripHardBreakBackslashes(plain);
+        if (cleaned !== plain) e.clipboardData.setData('text/plain', cleaned);
+      }
+      if (!html) return;
       e.clipboardData.setData('text/html', html);
       const notion = htmlToNotion(html);
       if (notion) e.clipboardData.setData(NOTION_MIME, notion);
@@ -931,4 +941,38 @@ function blockPlainText(block: { content?: unknown }): string {
       .join('');
   }
   return '';
+}
+
+// Strip trailing backslashes emitted by remark-stringify for HTML <br> hard
+// breaks while leaving fenced code blocks and paragraph-ending literal `\`
+// untouched.
+function stripHardBreakBackslashes(markdown: string): string {
+  const lines = markdown.split('\n');
+  let fenceChar = '';
+  let fenceLen = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!fenceChar) {
+      const open = /^\s{0,3}(`{3,}|~{3,})/.exec(line);
+      if (open) {
+        fenceChar = open[1][0];
+        fenceLen = open[1].length;
+        continue;
+      }
+    } else {
+      const close = new RegExp(`^\\s{0,3}${fenceChar}{${fenceLen},}\\s*$`);
+      if (close.test(line)) {
+        fenceChar = '';
+        fenceLen = 0;
+      }
+      continue;
+    }
+
+    if (line.endsWith('\\') && i + 1 < lines.length && lines[i + 1].trim() !== '') {
+      lines[i] = line.slice(0, -1);
+    }
+  }
+
+  return lines.join('\n');
 }
