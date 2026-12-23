@@ -380,8 +380,8 @@ export function Editor({
     }),
   ]).current;
 
-  // Override BlockNote's default `link` mark to stop bare filenames (MEMORY.md,
-  // App.tsx, …) from being auto-linked while typing. Created once per editor.
+  // Override BlockNote's default `link` mark so typed or pasted URLs stay plain
+  // text. Created once per editor.
   const tiptapOptions = useRef({ extensions: [createLinkExtension()] }).current;
 
   const editor = useCreateBlockNote({

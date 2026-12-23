@@ -11,17 +11,18 @@ let linkifyInitialized = false;
  * injected via `_tiptapOptions.extensions` (keyed by the mark name "link", it
  * overrides the built-in one).
  *
- * The only behavioural change vs. BlockNote's default is `shouldAutoLink`:
- * we only auto-link text the user typed *with* an explicit http(s) scheme.
- * Without this, linkifyjs turns bare filenames like `MEMORY.md`, `App.tsx`,
- * or `store.ts` into links while typing, because `.md`, `.tsx`, `.ts`, … are
- * valid country-code TLDs. Manual links and pasted URLs are unaffected.
+ * Unlike BlockNote's default, URLs are never turned into links on their own:
+ * not while typing (`autolink`), not when pasted (paste rules), and not when
+ * pasted over a selection (`linkOnPaste`). `autolink` has to be off as well,
+ * otherwise typing a space after a pasted URL would link it after all.
+ * Links already in a document keep working.
  */
 export function createLinkExtension() {
-  const ext = Link.extend({ inclusive: false }).configure({
+  const ext = Link.extend({ inclusive: false, addPasteRules: () => [] }).configure({
     defaultProtocol: DEFAULT_LINK_PROTOCOL,
     protocols: linkifyInitialized ? [] : VALID_LINK_PROTOCOLS,
-    shouldAutoLink: (url: string) => /^https?:\/\//i.test(url),
+    autolink: false,
+    linkOnPaste: false,
   });
   linkifyInitialized = true;
   return ext;

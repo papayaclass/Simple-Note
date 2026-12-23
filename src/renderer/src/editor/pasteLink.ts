@@ -3,41 +3,48 @@ import { createBlockNoteExtension } from '@blocknote/core';
 
 const KEY = new PluginKey('simple-note-paste-link');
 
+const HTTP_RE = /^https?:\/\//i;
+
+function safeDecode(url: string): string {
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
+  }
+}
+
 /**
- * Rewrite a pasted link so the visible text is the real URL rather than the
- * label the source app supplied. Notion (and most web apps) put
- * `<a href="https://…">Note Page</a>` on the clipboard, which would otherwise
- * show up here as just "Note Page".
+ * Turn pasted links into plain text, so a pasted URL shows up as the URL itself
+ * instead of a clickable link.
  *
- * Only applied when the paste is *nothing but* links (one or more anchors plus
- * whitespace) — copying a link, a page mention, or a list of them. A paste that
- * also carries prose keeps its inline labels, so copying an article doesn't
- * blow every linked word up into a full URL.
+ * - A link whose visible text already is the address is simply unlinked.
+ * - When the paste is *nothing but* links, a labelled link is written out too:
+ *   the URL for web links, `[label](href)` for anything else (e.g. a Simple
+ *   Base page link, whose `#/page/…` address means nothing without its name).
+ * - Labelled links inside prose are kept, so copying an article doesn't lose
+ *   the addresses behind its words.
  */
-function rewriteLinkLabels(html: string): string {
+function linksToPlainText(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const anchors = Array.from(doc.querySelectorAll('a[href]')) as HTMLAnchorElement[];
+  const anchors = Array.from(doc.querySelectorAll<HTMLAnchorElement>('a[href]'));
   if (anchors.length === 0) return html;
 
-  // Anything in the paste that isn't inside an anchor? Then it's prose — leave it.
-  const anchorText = anchors.map((a) => a.textContent ?? '').join('');
-  const allText = doc.body.textContent ?? '';
-  if (allText.replace(/\s+/g, '') !== anchorText.replace(/\s+/g, '')) return html;
+  const compact = (text: string | null): string => (text ?? '').replace(/\s+/g, '');
+  const linksOnly = compact(doc.body.textContent) === compact(anchors.map((a) => a.textContent).join(''));
 
-  // Images / embeds inside an anchor must survive, so only touch text-only ones.
-  if (anchors.some((a) => a.querySelector('img, picture, svg, video'))) return html;
-
-  let changed = false;
   for (const a of anchors) {
-    // `href` on the parsed anchor is already absolute-resolved; read the raw
-    // attribute so the URL is shown exactly as it was copied.
-    const href = a.getAttribute('href')?.trim();
-    if (!href || !/^https?:\/\//i.test(href)) continue;
-    if ((a.textContent ?? '').trim() === href) continue;
-    a.textContent = href;
-    changed = true;
+    // Images / embeds inside an anchor must survive.
+    if (a.querySelector('img, picture, svg, video')) continue;
+    // Read the raw attribute so the address is shown exactly as it was copied.
+    const href = a.getAttribute('href')!.trim();
+    const label = (a.textContent ?? '').trim();
+    if (!href || !label) continue;
+
+    const bare = (url: string): string => safeDecode(url).replace(/^(https?:\/\/|mailto:|tel:)/i, '').replace(/\/$/, '');
+    if (bare(label) === bare(href)) a.replaceWith(label);
+    else if (linksOnly) a.replaceWith(HTTP_RE.test(href) ? href : `[${label}](${href})`);
   }
-  return changed ? doc.body.innerHTML : html;
+  return doc.body.innerHTML;
 }
 
 export function createPasteLinkExtension() {
@@ -51,7 +58,7 @@ export function createPasteLinkExtension() {
             // Copies from inside the editor carry ProseMirror's own slice
             // marker; those already say what the user wants them to say.
             if (html.includes('data-pm-slice')) return html;
-            return rewriteLinkLabels(html);
+            return linksToPlainText(html);
           },
         },
       }),
