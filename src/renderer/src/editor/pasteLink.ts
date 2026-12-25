@@ -1,5 +1,6 @@
 import { Plugin, PluginKey } from 'prosemirror-state';
 import { createBlockNoteExtension } from '@blocknote/core';
+import { restoreTildes } from './literalTilde';
 
 const KEY = new PluginKey('simple-note-paste-link');
 
@@ -54,7 +55,8 @@ export function createPasteLinkExtension() {
       new Plugin({
         key: KEY,
         props: {
-          transformPastedHTML(html: string) {
+          transformPastedHTML(rawHtml: string) {
+            const html = restoreTildes(rawHtml);
             // Copies from inside the editor carry ProseMirror's own slice
             // marker; those already say what the user wants them to say.
             if (html.includes('data-pm-slice')) return html;

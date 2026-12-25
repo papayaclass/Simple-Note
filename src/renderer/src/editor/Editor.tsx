@@ -7,6 +7,7 @@ import { schema } from './schema';
 import { createLinkExtension, sanitizeLoadedMarkdown } from './link';
 import { createYouTubeMentionExtension } from './youtubeMention';
 import { createPasteLinkExtension } from './pasteLink';
+import { protectTildes, restoreTildes, unescapeTildes } from './literalTilde';
 import { createCodeHighlightPlugin } from './codeHighlight';
 import { createCodeWrapPlugin } from './codeWrap';
 import { createCodeBlockSelectPlugin } from './codeBlockSelect';
@@ -194,6 +195,14 @@ function preserveMarkdownBlankLineRuns(markdown: string): string {
   return out.join('\n');
 }
 
+async function parseMarkdown(
+  editor: ReturnType<typeof useCreateBlockNote>,
+  markdown: string
+): Promise<PartialBlock<any, any, any>[]> {
+  const blocks = await editor.tryParseMarkdownToBlocks(protectTildes(markdown));
+  return JSON.parse(restoreTildes(JSON.stringify(blocks)));
+}
+
 async function parseMarkdownWithBlankLines(
   editor: ReturnType<typeof useCreateBlockNote>,
   markdown: string,
@@ -201,7 +210,7 @@ async function parseMarkdownWithBlankLines(
 ): Promise<PartialBlock<any, any, any>[]> {
   const sanitized = preserveMarkdownBlankLineRuns(sanitizeLoadedMarkdown(markdown));
   if (!sanitized.includes(BLANK_LINE_MARKER)) {
-    const parsed = await editor.tryParseMarkdownToBlocks(sanitized);
+    const parsed = await parseMarkdown(editor, sanitized);
     return parsed.length > 0 ? parsed : blankContentForFormat(blankFirstLineFormat);
   }
 
@@ -211,7 +220,7 @@ async function parseMarkdownWithBlankLines(
     const text = segment.join('\n').trim();
     segment = [];
     if (!text) return;
-    const parsed = await editor.tryParseMarkdownToBlocks(text);
+    const parsed = await parseMarkdown(editor, text);
     blocks.push(...parsed);
   };
 
@@ -400,6 +409,16 @@ export function Editor({
       heading: placeholderForFormat(blankFirstLineFormat),
     },
   });
+
+  // Pasted text that looks like Markdown goes through `pasteMarkdown`. Shield
+  // path tildes from it; `transformPastedHTML` in pasteLink.ts restores them.
+  useEffect(() => {
+    const pasteMarkdown = editor.pasteMarkdown.bind(editor);
+    editor.pasteMarkdown = (markdown: string) => pasteMarkdown(protectTildes(markdown));
+    return () => {
+      editor.pasteMarkdown = pasteMarkdown;
+    };
+  }, [editor]);
 
   // Tell image blocks which directory to resolve relative `src` paths against.
   useEffect(() => {
@@ -601,11 +620,9 @@ export function Editor({
       // breaks (`\\\n`), which leaves trailing backslashes when pasted into
       // plain-text inputs. Strip them outside fenced code blocks.
       const extHtml = e.clipboardData.getData('text/html');
-      if (/<br\b/i.test(extHtml)) {
-        const plain = e.clipboardData.getData('text/plain');
-        const cleaned = stripHardBreakBackslashes(plain);
-        if (cleaned !== plain) e.clipboardData.setData('text/plain', cleaned);
-      }
+      const plain = e.clipboardData.getData('text/plain');
+      const cleaned = unescapeTildes(/<br\b/i.test(extHtml) ? stripHardBreakBackslashes(plain) : plain);
+      if (cleaned !== plain) e.clipboardData.setData('text/plain', cleaned);
       if (!html) return;
       e.clipboardData.setData('text/html', html);
       const notion = htmlToNotion(html);
